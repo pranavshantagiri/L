@@ -55,11 +55,12 @@ Last verified: July 2026 · `node tools/test.js` → **149/149 pass**, **39 view
 - See **ANDROID.md**
 
 ### Sync
+- **Shared-folder browser sync** — `l-os-live.json` via File System Access API; Today **Sync** button; silent Calendar grid refresh (~15s); pull on tab focus. See **SYNC.md**
 - PocketBase push/pull, offline queue, session token in `lifeOS.syncAuth`
-- Auto-push ~4s after saves when sync enabled
+- Auto-push ~4s after saves when PocketBase sync enabled
 - **E2E encryption** (AES-256-GCM, passphrase session-only) — see `SYNC.md`
-- Conflict check on pull; local audit log in Settings
-- See **SYNC.md** · strategic roadmap in **MASTER_PLAN.md**
+- **Google Sheets** optional — full app Drive mirror + habit matrix (`js/sheets-sync.js`)
+- Conflict check on PocketBase pull; local audit log in Settings
 
 ---
 

@@ -66,8 +66,30 @@ npm run build
 - **Background reminders** — Rust scheduler thread reads `reminder_snapshot.json` (synced from JS on every save); fires at scheduled times while the app process runs
 - **Launch at login** — Settings → Start with Windows (`tauri-plugin-autostart`)
 - **Check for updates** — Settings → downloads signed update from GitHub Releases and restarts (configure per **RELEASE.md**)
-- Filesystem backup — pick a folder in Settings; saves debounced `l-os-backup-<timestamp>.json` on each state change
+- Filesystem backup — pick a folder in Settings; writes **`l-os-live.json`** on each save (same file as browser shared-folder sync) + monthly `backups/l-os-backup-YYYY-MM.json`
 - Web assets copied to `www/` before build (`tools/copy-www.js`)
+
+## Shared folder sync (desktop)
+
+The desktop app uses the same **`l-os-live.json`** live file as browser sync:
+
+1. **Settings → Set backup folder** (or **Choose shared folder**)
+2. Pick a folder — e.g. `Documents\L-sync` or a Google Drive synced folder
+3. If you also use **two browsers** on localhost, point them at the **same folder** — all three stay in sync
+
+No `npx serve` needed in the desktop app. Background pull runs on tab focus; use **Today → Sync** to force-pull.
+
+See **[SYNC.md](SYNC.md)** for full sync options.
+
+## Run without building
+
+If you already have a build:
+
+```
+src-tauri\target-build\release\l-lifeos.exe
+```
+
+Double-click to launch — no browser, no `npx serve`.
 
 ## Rust modules
 

@@ -1,9 +1,10 @@
 # L os — Setup & Usage Guide
 
 > **Start here if you want to use the app.** This file is the practical how-to.  
-> For what's built vs still TODO, see **[STATUS.md](STATUS.md)**. For the full master checklist (including storage split progress), see **[MASTER_PLAN.md](MASTER_PLAN.md) §11**.
+> For sync between browsers, see **[SYNC.md](SYNC.md)**.  
+> For what's built vs still TODO, see **[STATUS.md](STATUS.md)**.
 
-L os is a single static web app (HTML/CSS/JS) with **no build step** for daily web use. Your data stays **on your device** (IndexedDB, with localStorage fallback) unless you turn on optional PocketBase sync.
+L os is a single static web app (HTML/CSS/JS) with **no build step** for daily web use. Your data stays **on your device** (IndexedDB) unless you enable sync.
 
 ---
 
@@ -13,13 +14,13 @@ L os is a single static web app (HTML/CSS/JS) with **no build step** for daily w
 2. **Double-click `index.html`** (or drag it into Chrome / Edge / Firefox).
 3. You land on **Today** — start logging habits, tasks, mood, etc.
 
-That's enough for daily use on one computer. Data persists automatically.
+That's enough for daily use on **one browser**. Data persists automatically.
 
 **Optional first-time setup (2 minutes):**
 
 - **Settings** → enter your name under profile.
-- **Settings** → **Apply 12-week CSE preset** if you want Pranav's default goals/reminders seeded (keeps your logs).
-- **Today** → scroll to **Coolest thing today** or customize blocks via **Customize Today layout**.
+- **Settings** → **Apply 12-week CSE preset** if you want the default goals/reminders seeded (keeps your logs).
+- **Today** → **Customize Today layout**.
 
 ---
 
@@ -28,60 +29,71 @@ That's enough for daily use on one computer. Data persists automatically.
 | Goal | Read |
 |------|------|
 | Run the app (file / localhost / phone / desktop) | **This file (SETUP.md)** |
+| **Sync Chrome + Edge on same PC** | **[SYNC.md §1](SYNC.md#1-shared-folder--sync-two-browsers-recommended)** |
 | Install as app + offline PWA | § Method 2 below |
-| Back up or move to another device | § Syncing below |
-| Cloud sync between laptop + phone | **[SYNC.md](SYNC.md)** |
-| Windows `.exe` installer | **[DESKTOP.md](DESKTOP.md)** |
+| Back up or move to another device | **[SYNC.md](SYNC.md)** |
+| Windows `.exe` (no browser tab) | **[DESKTOP.md](DESKTOP.md)** |
 | **Auto-updater from GitHub** | **[RELEASE.md](RELEASE.md)** |
 | Deploy a public URL | **[HOSTING.md](HOSTING.md)** |
 | What's done / not done | **[STATUS.md](STATUS.md)** |
-| Master TODO + storage tracker | **[MASTER_PLAN.md](MASTER_PLAN.md) §11** |
 
 You do **not** need to read ARCHITECTURE.md or ROADMAP.md just to use the app.
 
 ---
 
-## The 3 ways to run it (web)
+## The 4 ways to run it
 
-| # | Method | Effort | Installable (PWA)? | Offline? | Use when… |
-|---|--------|--------|--------------------|----------|-----------|
-| 1 | **Open the file directly** (`file://`) | None | ❌ No | Partial | Quick start on this PC |
-| 2 | **Serve locally** (`localhost`) | 1 command | ✅ Yes | ✅ Full (service worker) | Install to taskbar + reliable offline |
-| 3 | **Host on the internet** | ~5 min, free | ✅ Yes | ✅ Full | Same app on phone / anywhere |
-
-All three use the **same code**. Method 2/3 enable PWA install and the service worker.
+| # | Method | Effort | Installable (PWA)? | Sync two browsers? | Use when… |
+|---|--------|--------|--------------------|--------------------|-----------|
+| 1 | **Open `index.html`** (`file://`) | None | ❌ | ❌ | Solo use, one browser |
+| 2 | **`npx serve` → localhost** | 1 command | ✅ | ✅ shared folder | Chrome + Edge, PWA install |
+| 3 | **Tauri desktop `.exe`** | `npm run build` once | N/A | Via backup folder | Native app, tray, reminders |
+| 4 | **Host on the internet** | ~5 min | ✅ | ❌ (per device) | Phone URL — see HOSTING.md |
 
 ### Method 1 — Open directly (zero setup)
 
 1. Double-click `index.html`.
 2. Use it. All tabs work.
 
-**Limitations of `file://`:** service worker won't register → no PWA install icon. Data still saves in **IndexedDB** (or localStorage fallback).
+**Limitations:** no PWA install; **no shared-folder sync** between browsers (use Method 2 for that).
 
-### Method 2 — Serve locally & install as an app
-
-From inside the `L` folder:
+### Method 2 — Localhost + optional browser sync
 
 ```bash
-npx serve
+cd L
+npx serve .
 # or: python -m http.server 8000
 ```
 
-Open `http://localhost:3000` (or `:8000`) in **Chrome or Edge** → **Install L os** from the address bar or browser menu.
+Open `http://localhost:3000` in Chrome/Edge.
 
-### Method 3 — Host on the internet
+**Install as PWA:** address bar → **Install L os**.
 
-See **[HOSTING.md](HOSTING.md)** (Netlify, Vercel, Cloudflare Pages, GitHub Pages).  
-⚠️ Hosting gives you a **URL**, not automatic **data** sync — each browser keeps its own copy unless you export/import or enable PocketBase sync.
+**Sync two browsers:** **[SYNC.md §1](SYNC.md#1-shared-folder--sync-two-browsers-recommended)** — Settings → Choose shared folder (same folder in both) → **Today → Sync**.
 
-### Method 4 — Desktop app (Windows)
+### Method 3 — Desktop app (Windows)
 
-If you already have a built installer: run the `.exe` from `src-tauri/target/release/bundle/`.  
-To build yourself: see **[DESKTOP.md](DESKTOP.md)**.
+**Already built?** Run:
+`src-tauri\target-build\release\l-lifeos.exe`
+
+**Build yourself:**
+```bash
+npm install
+npm run build
+```
+Installer: `src-tauri\target-build\release\bundle\nsis\L_0.1.0_x64-setup.exe`
+
+**Dev mode:** `npm run dev`
+
+See **[DESKTOP.md](DESKTOP.md)** — tray, Ctrl+Shift+L, backup folder, native reminders.
+
+### Method 4 — Host on the internet
+
+See **[HOSTING.md](HOSTING.md)**. Gives you a URL, not automatic data sync across devices.
 
 ---
 
-## How data is stored (not one giant JSON anymore)
+## How data is stored
 
 | Piece | Where |
 |-------|--------|
@@ -91,37 +103,23 @@ To build yourself: see **[DESKTOP.md](DESKTOP.md)**.
 | Old overflow logs | IndexedDB `lifeOS.cold` |
 | Photos / PDFs / recordings | IndexedDB `blobs` store |
 | Auto-snapshots (7 days) | IndexedDB `lifeOS.snapshots` |
+| **Shared sync file** | `l-os-live.json` in folder you pick (browser or desktop) |
 
-**Backup format:** Settings → **Export JSON** downloads `l-os-v2` (`hot` + `dailyLog` + `canvas` + `cold`). Sidebar → **Import** restores it.
+**Backup format:** Settings → **Export JSON** downloads `l-os-v2` (`hot` + `dailyLog` + `canvas` + `cold`).
 
 Settings shows a **storage meter** (Hot · Daily logs · Canvas · Cold · Blobs · Quota).
-
-Full detail: **ARCHITECTURE.md** §6 · tracker in **MASTER_PLAN.md** §11.
-
----
-
-## How offline works
-
-1. **App code:** when served over `http(s)`, `sw.js` caches the shell. Bump `CACHE = "los-v…"` in `sw.js` when you change code.
-2. **Your data:** always local (IndexedDB). No network required to read or write.
 
 ---
 
 ## Syncing across devices
 
-### A. Manual export / import (works today, private)
-
-- **Settings → Export JSON** → save `l-os-backup-YYYY-MM-DD.json`.
-- Other device: sidebar **Import** → pick that file.
-- Do this weekly into Obsidian / Dropbox / Drive if you want file history without a server.
-
-### B. PocketBase sync (optional, multi-device)
-
-See **[SYNC.md](SYNC.md)** — self-hosted PocketBase, login in Settings, E2E encryption passphrase, push/pull. Cloud stores one encrypted v2 payload per user.
-
-### C. On-device snapshots (safety net)
-
-L os saves a **daily snapshot** (last 7). **Settings → Restore latest** rolls back a bad day. Not cross-device sync.
+| Method | Guide |
+|--------|--------|
+| **Shared folder** (two browsers, same PC) | **[SYNC.md §1](SYNC.md#1-shared-folder--sync-two-browsers-recommended)** |
+| **Export / Import JSON** | **[SYNC.md §2](SYNC.md#2-manual-export--import)** |
+| **Tauri backup folder** | **[DESKTOP.md](DESKTOP.md)** |
+| **PocketBase cloud** | **[SYNC.md §3](SYNC.md#3-pocketbase-cloud-sync)** |
+| **Google Sheets** (optional) | **[SYNC.md §4](SYNC.md#4-google-sheets-sync-optional)** |
 
 ---
 
@@ -130,8 +128,8 @@ L os saves a **daily snapshot** (last 7). **Settings → Restore latest** rolls 
 | Action | Where |
 |--------|--------|
 | Morning check-in | **Today** — habits, top 3, day runner |
+| **Sync other browser** | **Today → Sync** |
 | Log DSA / fitness / flute | Sidebar sections or Today nudges |
-| Coolest thing you saw | **Today** → Coolest thing today · revisit **History → Cool spots** |
 | Weekly review | **Reviews** (Sunday nudges on Today) |
 | Back up | **Settings → Export JSON** |
 | Deep link | `#/today`, `#/fitness`, `#/cse`, etc. |
@@ -142,14 +140,15 @@ L os saves a **daily snapshot** (last 7). **Settings → Restore latest** rolls 
 
 When you pull new code: hard-refresh (Ctrl+Shift+R) or DevTools → Application → Service Workers → Unregister. If you changed `sw.js`, bump the cache version string.
 
+Desktop: **Settings → Check for updates** (after RELEASE.md setup) or rebuild with `npm run build`.
+
 ---
 
 ## Quick reference
 
-- **Just use it:** open `index.html`.
-- **Install as app / offline:** `npx serve` → open localhost → Install.
-- **Phone / anywhere:** deploy per **HOSTING.md** → Add to Home Screen.
+- **Just use it (one browser):** open `index.html`.
+- **Two browsers, same data:** `npx serve` → localhost → shared folder — **SYNC.md**.
+- **Desktop app:** `npm run dev` or run `.exe` — **DESKTOP.md**.
+- **Install as PWA:** `npx serve` → Install from address bar.
+- **Phone / anywhere:** **HOSTING.md** → Add to Home Screen.
 - **Back up:** Settings → Export JSON (weekly).
-- **Move devices:** Export on one → Import on the other.
-- **Auto sync:** **SYNC.md** (PocketBase).
-- **What's left to build:** **STATUS.md** + **MASTER_PLAN.md** §11.

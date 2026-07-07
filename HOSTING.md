@@ -5,7 +5,7 @@ Two recommendations, written as step-by-step checklists you can follow whenever 
 1. **[Recommendation 1 — Host it free, now](#recommendation-1--host-it-free-now)** → put L os on the internet (Cloudflare Pages) + a weekly backup habit. ~10 min, $0, zero maintenance.
 2. **[Recommendation 2 — Add real cross-device sync, later](#recommendation-2--add-real-cross-device-sync-later)** → when per-device data stops being enough. Two routes: **Supabase** (zero-ops) or **PocketBase on an old phone** (self-hosted).
 
-> Reminder: L os is pure static files + `localStorage`. Hosting gives you **access anywhere**; sync (Recommendation 2) gives you **one shared dataset across devices**. They're separate steps.
+> Reminder: L os is static files + local IndexedDB. Hosting gives you **access anywhere**; sync gives you **one shared dataset**. For **two browsers on one PC**, use **shared folder sync** — no hosting or cloud required. See **[SYNC.md](SYNC.md)**.
 
 ---
 

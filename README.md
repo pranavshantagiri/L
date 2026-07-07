@@ -1,20 +1,23 @@
 # L os — Personal Operating System Dashboard
 
-A single-page, **installable (PWA + Tauri desktop + Capacitor Android)**, **offline-first** web app that turns the Life Operating System plan into a daily-usable system: fitness, CSE/DSA, a progressive learning curriculum, flute, goals, opportunities, finance, reminders, time-blocking, time-tracking, custom trackers, resources, an idea + "think-about" dashboard, full daily history, and Obsidian/JSON export. Built with plain HTML/CSS/JavaScript — **no bundler for the web app itself** (optional npm for Tauri/Capacitor). Data is stored locally (**IndexedDB** with localStorage fallback), so it is private to your device unless you enable optional PocketBase sync.
+A single-page, **installable (PWA + Tauri desktop + Capacitor Android)**, **offline-first** web app that turns the Life Operating System plan into a daily-usable system: fitness, CSE/DSA, a progressive learning curriculum, flute, goals, opportunities, finance, reminders, time-blocking, time-tracking, custom trackers, resources, an idea + "think-about" dashboard, full daily history, and Obsidian/JSON export. Built with plain HTML/CSS/JavaScript — **no bundler for the web app itself** (optional npm for Tauri/Capacitor). Data is stored locally (**IndexedDB** with localStorage fallback). **Sync two browsers on the same PC** via a shared folder (no cloud). Optional: Tauri desktop app, PocketBase cloud sync, or Google Sheets.
 
 > This README is the living document for the project.
 > - **[SETUP.md](SETUP.md)** — **how to run and use the app** (start here for daily use)
+> - **[SYNC.md](SYNC.md)** — **sync between browsers, desktop, cloud** (shared folder, PocketBase, Sheets)
+> - **[DESKTOP.md](DESKTOP.md)** — **Windows `.exe`** (Tauri — no browser tab needed)
 > - **[STATUS.md](STATUS.md)** — what's done vs not done, and what to build next
 > - **[MASTER_PLAN.md](MASTER_PLAN.md)** — strategy + master TODO (§11 includes storage tracker)
 > - **[ARCHITECTURE.md](ARCHITECTURE.md)** — textbook-style deep dive (design, flow, locks, IOUs)
 > - **[ROADMAP.md](ROADMAP.md)** — full long-term feature catalog
-> - **[DESKTOP.md](DESKTOP.md)** · **[ANDROID.md](ANDROID.md)** · **[SYNC.md](SYNC.md)** — platform guides
+> - **[ANDROID.md](ANDROID.md)** · **[HOSTING.md](HOSTING.md)** — platform guides
 
 ---
 
 ## Table of contents
 
 - [How to run](#how-to-run)
+- [Sync between browsers & devices](#sync-between-browsers--devices)
 - [Features by section](#features-by-section)
 - [Key behaviors](#key-behaviors)
 - [Data, history & privacy](#data-history--privacy)
@@ -31,9 +34,58 @@ A single-page, **installable (PWA + Tauri desktop + Capacitor Android)**, **offl
 
 ## How to run
 
-Double-click `index.html` (or right-click → Open With → your browser). That's it. Works fully offline.
+Pick the path that matches how you use L:
 
-> Pin it as a browser tab/bookmark so your daily check-in takes 30 seconds. To use it on your phone too, see [Backend + database](#backend--database-or-keep-it-local).
+| Path | Command / action | Best for |
+|------|------------------|----------|
+| **Quick start (one browser)** | Double-click `index.html` | Solo use on one PC, no install |
+| **Two browsers, same PC** | `npx serve .` → open `http://localhost:3000` in both → shared folder sync | Chrome + Edge with matching calendar/data |
+| **Desktop app (Windows)** | `npm run dev` or run `src-tauri/target-build/release/l-lifeos.exe` | Native window, tray, reminders, no localhost |
+| **Phone / public URL** | Deploy per **[HOSTING.md](HOSTING.md)** | Access anywhere (each device still has its own data unless you sync) |
+
+**Daily use on one machine:** double-click `index.html` is enough — data saves automatically in IndexedDB.
+
+**Syncing two browsers:** you **cannot** use `file://` for folder sync. Serve locally and follow **[Sync between browsers](#sync-between-browsers--devices)** below (or use the Tauri desktop app).
+
+Full walkthrough: **[SETUP.md](SETUP.md)**
+
+---
+
+## Sync between browsers & devices
+
+IndexedDB is **per browser** — Chrome and Edge each keep their own copy unless you connect them.
+
+### Recommended: shared folder (same PC, no cloud)
+
+Both browsers read/write **`l-os-live.json`** in a folder you choose. Calendar, habits, tasks, settings — everything syncs.
+
+1. **Serve locally** (required for folder API):
+   ```bash
+   cd L
+   npx serve .
+   ```
+2. Open **`http://localhost:3000`** in **both** browsers (Chrome, Edge, etc.).
+3. In **each browser**: **Settings → Sync between browsers → Choose shared folder** → pick the **same** folder (e.g. `Documents\L-sync`, or a Google Drive / OneDrive folder).
+4. Browser with your data first, then the empty one (it loads the existing file instead of overwriting).
+5. On the other browser: open **Today → Sync**, or wait ~15s on **Calendar** (grid updates quietly without reloading the whole page).
+
+| | Shared folder | `file://` | Tauri desktop | PocketBase |
+|---|:---:|:---:|:---:|:---:|
+| Two browsers at once | ✅ | ❌ | ❌ (one app) | ✅ |
+| No server / cloud | ✅ | ✅ | ✅ | ❌ |
+| Needs `localhost` | ✅ | — | ❌ | Optional |
+| Other devices | Via Drive/Dropbox folder | ❌ | Same backup folder | ✅ |
+
+**Sync button:** **Today** (top) or **Settings → Sync now** — force-pulls from the shared file.
+
+Details: **[SYNC.md](SYNC.md)** · Desktop backup folder: **[DESKTOP.md](DESKTOP.md)**
+
+### Other sync options
+
+- **Tauri desktop** — `npm run build` → install `.exe`. **Settings → Set backup folder** for live JSON on disk. No `npx serve` needed.
+- **Export / Import JSON** — **Settings** — manual, works anywhere, not automatic.
+- **PocketBase** — self-hosted cloud, E2E encryption. **[SYNC.md](SYNC.md)**
+- **Google Sheets** (optional) — habit matrix + full app mirror on Drive. **Settings → Google Sheets sync (optional)**
 
 ---
 
@@ -61,7 +113,7 @@ Double-click `index.html` (or right-click → Open With → your browser). That'
 | **Analytics** | **Progress rings + charts**: level/XP, habit adherence, curriculum hours, daily-check + focus bars, sleep trend. |
 | **History** | Auto-saved every day. 12-week consistency **heatmap**, per-day detail, Markdown/JSON export. |
 | **Weekly Review** | Auto-computed weekly scoreboard + the Sunday wins/fails/changes ritual with history. |
-| **Settings** | **Light/dark theme**, browser **notifications/reminders**, **streak-recovery freezes**, **privacy & password locks** (protect any section — Finance, Journal, IOUs, custom sections, etc.), and exports (JSON, Obsidian `.md`, Obsidian `.canvas`). |
+| **Settings** | **Light/dark theme**, browser **notifications/reminders**, **streak-recovery freezes**, **privacy & password locks**, **sync between browsers** (shared folder), exports (JSON, Obsidian `.md`, `.canvas`). Optional: PocketBase cloud, Google Sheets. |
 
 **Global:** a top-bar **search** across tasks/notes/goals/topics/journal; a live **XP / level** badge rewarding completed checks, tasks, problems, workouts, focus sessions, subtopics, and milestones.
 
@@ -82,9 +134,17 @@ Double-click `index.html` (or right-click → Open With → your browser). That'
 
 **Yes — the app keeps a full history of every day, automatically.** Each day you use it, a record is written under that date (`dailyLog[YYYY-MM-DD]`) containing your checks, protein, steps, workout, flute minutes, top-3, and journal. Nothing is overwritten day-to-day; the **History** tab visualizes the last 12 weeks and lets you open any past day. All other logs (strength, body metrics, DSA problems, contests, ideas, reviews) are append-only lists with dates.
 
-Everything lives in `localStorage` under the key `lifeOS.v1`. It never leaves your device. Caveats of local-only storage:
-- It is **per-browser, per-device**. It won't appear on your phone or another browser unless you Export → Import.
-- Clearing browser data deletes it. Use **Export** periodically (or set up a backend — see below).
+Core state lives in **IndexedDB** (`lifeOS.v1`, daily logs, canvas, cold archive, blob vault). It never leaves your device unless you export or enable sync.
+
+| Situation | What happens |
+|-----------|--------------|
+| One browser, `file://` | Data stays on that browser only |
+| Two browsers, no sync setup | Each has its own data |
+| Shared folder sync | Both use `l-os-live.json` — newest wins |
+| Clear browser data | Gone unless you exported or use a shared folder / desktop backup |
+| Tauri desktop + backup folder | `l-os-live.json` on disk survives browser clears |
+
+**Back up regularly:** **Settings → Export JSON** (weekly), or point sync at a folder inside Google Drive / Dropbox.
 
 ---
 
@@ -219,24 +279,29 @@ L os is a **PWA** (it ships a `manifest.json` + `sw.js` service worker), so it c
    - **Netlify / Vercel:** drag-and-drop the folder (or connect a GitHub repo) → instant HTTPS URL. On your phone, open it and **Add to Home Screen** to install the PWA.
    - **GitHub Pages:** push the folder to a repo, enable Pages. Free + versioned.
    - Note: each device still keeps its **own** local data (no automatic cross-device sync yet — that's level 3).
-3. **True multi-device sync (one shared dataset everywhere).** This needs a tiny backend. The clean path: a free **Supabase** project (Postgres + auth) and a thin sync layer that replaces `localStorage` reads/writes with a `user_data` row (or per-table rows). Add login, push on change, pull on load. This is the only way to edit on your laptop and see it on your phone instantly — and it's the natural "scale it up" step when you outgrow one browser.
+3. **True multi-device sync (one shared dataset everywhere).** Options today:
+   - **Shared folder** in Google Drive / Dropbox / OneDrive — browsers + desktop point at the same `l-os-live.json`. See **[SYNC.md](SYNC.md)**.
+   - **PocketBase** — self-hosted cloud with optional E2E encryption. See **[SYNC.md](SYNC.md)**.
+   - **Google Sheets** (optional) — Drive mirror + habit spreadsheet. See **[SYNC.md](SYNC.md)**.
 
-**Recommended for you now:** deploy to **Netlify/Vercel** (level 2) so it's reachable anywhere + installable on your phone, and keep the weekly Obsidian-vault JSON export as backup. Build the Supabase sync (level 3) only once you actually feel the one-browser limit.
+**Recommended for you now:** `npx serve` + shared folder if you use two browsers on one PC; **Tauri desktop** if you want a native app; deploy to **Netlify/Vercel** when you want a phone URL.
 
 ---
 
 ## Backups & sync
 
-Your data lives in `localStorage` on one browser, so back it up. Methods, roughly best → simplest:
+| Method | Auto? | Cross-browser | Cross-device | Setup |
+|--------|:-----:|:-------------:|:------------:|-------|
+| **Shared folder** | ✅ ~15s on Calendar | ✅ same PC | ✅ if folder is in Drive/Dropbox | `localhost` + pick folder |
+| **Tauri backup folder** | ✅ on save | — | ✅ via cloud folder | `npm run build` |
+| **Export / Import JSON** | ❌ manual | ✅ | ✅ | None |
+| **PocketBase** | ✅ | ✅ | ✅ | Self-host — **[SYNC.md](SYNC.md)** |
+| **Google Sheets** | ✅ optional | ✅ | ✅ | Apps Script — **[SYNC.md](SYNC.md)** |
+| **Daily snapshots (7)** | ✅ | ❌ | ❌ | Built-in safety net |
 
-1. **Obsidian-vault folder (recommended for you).** You already use Obsidian and it's already synced (Obsidian Sync / iCloud / Dropbox / Git). Periodically use **Settings → Export JSON** (and the `.md` / `.canvas` exports) and save them into your vault folder. Now your life-OS data rides on a sync you already trust, with full version history.
-2. **Git repo.** Drop exported JSON into a private GitHub repo and commit. Free, versioned, diffable, offline-friendly.
-3. **Cloud sync with a real backend (true auto-sync).** The only way to get automatic, multi-device, no-manual-export sync. A free **Supabase** or **Firebase** project + a thin sync layer would replace `localStorage`. This is the "future scaling" path — see [Backend](#backend--database-or-keep-it-local).
-4. **Automatic on-device snapshots (built in).** The app already saves a **daily snapshot** to `localStorage` (last 7 kept) and **Settings → Restore latest** rolls back to one. This protects against bad edits but **not** against clearing browser data — it's a safety net, not a real backup.
-5. **Manual JSON export/import (built in).** Sidebar **Export / Import**. Bulletproof and portable, but you have to remember to do it.
-6. **Copy JSON to clipboard (built in).** Settings → Copy JSON, paste anywhere (a note, an email to yourself).
+**Recommended for two browsers on one PC:** shared folder sync (see above). **Recommended for backup:** weekly **Export JSON** into Obsidian / Drive. **Recommended for phone + laptop:** PocketBase or a synced backup folder.
 
-**My recommendation:** use #4 (already automatic) as your safety net, and do a weekly **Export JSON into your Obsidian vault** (#1) as your real backup. If you later want set-and-forget multi-device sync, build the Supabase layer (#3).
+Full guide: **[SYNC.md](SYNC.md)**
 
 ---
 
@@ -256,6 +321,7 @@ The full long-term vision is in **[ROADMAP.md](ROADMAP.md)**.
 
 ## Changelog
 
+- **v9** — **Shared-folder browser sync:** `l-os-live.json` via File System Access API; **Today → Sync** button; silent Calendar grid refresh (~15s poll, no full-page reload); pull on tab focus. **Google Sheets** optional (full app + habits, two-way Drive mirror). Pick-folder loads existing file first (won't wipe the other browser). Docs: **SYNC.md**, **SETUP.md**, **DESKTOP.md** updated.
 - **v8** — **Phases 0–4:** IndexedDB storage (`js/storage.js`). **Tauri** desktop (Windows installer, tray, Ctrl+Shift+L, folder backups). **Capacitor** Android scaffold. **PocketBase** sync (push/pull, persisted auth, auto-push). New views: Kanban, People, Pipeline, Coach. Fitness routines, Today layout editor, `.ics` import/export. **[STATUS.md](STATUS.md)** added as project status source of truth.
 - **v7** — **[ARCHITECTURE.md](ARCHITECTURE.md)** living textbook documentation. **Finance IOUs** tab. **Password locks** on any section (salted SHA-256). Finance IOUs can be locked independently.
 - **v6** — Rebranded to **L os** (new logo). Added a **Resources** section (links/images/videos/notes attachable to a task, topic, goal, or opportunity, with YouTube embeds + image previews), **goal priority (1–10)** with goals surfaced on Today daily + a weekly review nudge, and **PWA support** (installable, offline service worker) with a documented path to host it on the internet and (later) sync across devices.
