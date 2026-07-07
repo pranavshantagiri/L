@@ -10,6 +10,8 @@ const LocalFiles = (() => {
   let dirHandle = null;
   let saveTimer = null;
   let folderLabel = null;
+  let lastAppliedTs = 0;
+  let lastWrittenTs = 0;
 
   function supported() {
     return !!(typeof window !== "undefined" && window.showDirectoryPicker);
@@ -137,8 +139,13 @@ const LocalFiles = (() => {
     return best;
   }
 
+  function markApplied(payload) {
+    lastAppliedTs = payloadTimestamp(payload);
+  }
+
   async function writeLive(payload) {
     const text = JSON.stringify(payload, null, 2);
+    lastWrittenTs = payloadTimestamp(payload) || Date.now();
     let ok = false;
     if (dirHandle) {
       try {
@@ -256,7 +263,16 @@ const LocalFiles = (() => {
       liveFile: LIVE_FILE,
       monthlyDue: !backed,
       lastMonthlyBackup: localStorage.getItem(LS_MONTH) || null,
+      lastAppliedTs,
+      lastWrittenTs,
     };
+  }
+
+  function syncStatusLabel() {
+    const st = status();
+    if (!st.supported) return "Not supported in this browser";
+    if (!st.connected) return "Choose a shared folder to sync";
+    return "Active — watching " + LIVE_FILE;
   }
 
   return {
@@ -267,6 +283,8 @@ const LocalFiles = (() => {
     schedulePersist,
     writeLive,
     maybeMonthlyBackup,
+    markApplied,
     status,
+    syncStatusLabel,
   };
 })();

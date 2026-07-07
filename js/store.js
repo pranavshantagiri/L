@@ -316,26 +316,39 @@ const Store = (() => {
     return normalizeLoadedState();
   }
 
-  async function hydrateFromLocalFiles() {
-    if (typeof LocalFiles === "undefined") return state;
+  async function refreshFromLocalFiles(opts) {
+    const force = !!(opts && opts.force);
+    if (typeof LocalFiles === "undefined") return { applied: false, reason: "unavailable" };
     try {
       await LocalFiles.init();
       const filePayload = await LocalFiles.loadLivePayload();
-      if (!filePayload || filePayload.format !== "l-os-v2") return state;
-      const fileTs = Date.parse(filePayload.exportedAt || 0) || Date.parse((filePayload.hot && filePayload.hot.meta && filePayload.hot.meta.stateUpdatedAt) || 0) || 0;
-      const localTs = Date.parse(state.meta && state.meta.stateUpdatedAt || 0) || 0;
-      if (fileTs >= localTs) {
-        mergeLoaded(filePayload);
-        const { hot, canvas, dailyLog } = hotSnapshot();
-        if (typeof Storage !== "undefined") {
-          await persistSidecars(canvas, dailyLog);
-          if (Storage.isUsingIndexedDB && Storage.isUsingIndexedDB()) await Storage.saveState(hot);
-          else Storage.saveStateSync(hot);
-        }
+      if (!filePayload || filePayload.format !== "l-os-v2") {
+        return { applied: false, reason: "no file" };
       }
+      const fileTs = Date.parse(filePayload.exportedAt || 0)
+        || Date.parse((filePayload.hot && filePayload.hot.meta && filePayload.hot.meta.stateUpdatedAt) || 0)
+        || 0;
+      const localTs = Date.parse(state.meta && state.meta.stateUpdatedAt || 0) || 0;
+      if (!force && fileTs <= localTs) {
+        return { applied: false, reason: "up to date", fileTs, localTs };
+      }
+      mergeLoaded(filePayload);
+      const { hot, canvas, dailyLog } = hotSnapshot();
+      if (typeof Storage !== "undefined") {
+        await persistSidecars(canvas, dailyLog);
+        if (Storage.isUsingIndexedDB && Storage.isUsingIndexedDB()) await Storage.saveState(hot);
+        else Storage.saveStateSync(hot);
+      }
+      if (typeof LocalFiles.markApplied === "function") LocalFiles.markApplied(filePayload);
+      return { applied: true, fileTs, forced: force };
     } catch (e) {
-      console.warn("Local file hydrate failed", e);
+      console.warn("Local file refresh failed", e);
+      return { applied: false, reason: e.message || String(e) };
     }
+  }
+
+  async function hydrateFromLocalFiles() {
+    await refreshFromLocalFiles();
     return state;
   }
 
@@ -2744,6 +2757,6 @@ const Store = (() => {
     matrixStatus, horizonStatus, identityStatus, remindersStatus, trackersStatus, historyStatus,
     journalStatus, vaultStatus, analyticsStatus, documentsStatus, kanbanStatus, peopleStatus, pipelineStatus,
     resourcesStatus, sectionsStatus, canvasStatus, goalsPathNodes, curriculumPathNodes,
-    acadUnitById, academicsPathNodes, exportPayload, storageStats,
+    acadUnitById, academicsPathNodes, exportPayload, storageStats, refreshFromLocalFiles,
   };
 })();

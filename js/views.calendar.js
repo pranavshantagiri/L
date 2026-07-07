@@ -107,14 +107,13 @@ const CAL_H0 = 0, CAL_H1 = 24, CAL_HOURH = 44;
 function calMinToHM(m) { const h = Math.floor(m / 60), mm = m % 60; return pad2(h) + ":" + pad2(mm); }
 function calHMToMin(s) { if (!s) return null; const p = String(s).split(":"); return (+p[0]) * 60 + (+(p[1] || 0)); }
 
-function calWeek() {
+function calWeekGridMarkup() {
   const s = Store.get();
   const ui = (typeof UI !== "undefined") ? UI : {};
   const base = ui.calWeek ? new Date(ui.calWeek + "T00:00:00") : weekStart();
   const monday = weekStart(base);
   const days = [];
   for (let i = 0; i < 7; i++) { const d = new Date(monday); d.setDate(monday.getDate() + i); days.push(dateStr(d)); }
-  const tasks = (s.customTasks || []).filter((t) => !t.done);
 
   const top = (min) => ((min - CAL_H0 * 60) / 60) * CAL_HOURH;
   const hgt = (a, b) => Math.max(16, ((b - a) / 60) * CAL_HOURH);
@@ -165,6 +164,36 @@ function calWeek() {
     cols += `<div class="cal-col${isToday ? " is-today" : ""}" data-date="${date}">${evHtml}${nowLine}</div>`;
   });
 
+  return `<div class="cal-grid" id="calGrid" style="--hourh:${CAL_HOURH}px;--h0:${CAL_H0};--h1:${CAL_H1}">
+    <div class="cal-corner"></div>
+    ${heads}
+    <div class="cal-gutter">${gutter}</div>
+    ${cols}
+  </div>`;
+}
+
+Views.patchCalendarWeek = function () {
+  const ui = (typeof UI !== "undefined") ? UI : {};
+  if ((ui.calMode || "week") !== "week") return false;
+  const old = document.getElementById("calGrid");
+  if (!old) return false;
+  const wrap = document.createElement("div");
+  wrap.innerHTML = calWeekGridMarkup();
+  const neu = wrap.firstElementChild;
+  if (!neu) return false;
+  old.replaceWith(neu);
+  return true;
+};
+
+function calWeek() {
+  const s = Store.get();
+  const ui = (typeof UI !== "undefined") ? UI : {};
+  const base = ui.calWeek ? new Date(ui.calWeek + "T00:00:00") : weekStart();
+  const monday = weekStart(base);
+  const days = [];
+  for (let i = 0; i < 7; i++) { const d = new Date(monday); d.setDate(monday.getDate() + i); days.push(dateStr(d)); }
+  const tasks = (s.customTasks || []).filter((t) => !t.done);
+
   return `
   <div class="card block-card" style="margin-bottom:16px">
     <div class="cal-nav">
@@ -173,12 +202,7 @@ function calWeek() {
       <button class="btn ghost sm" data-action="weekShift" data-dir="1">Next ›</button>
       <button class="btn ghost sm" data-action="weekShift" data-dir="0">This week</button>
     </div>
-    <div class="cal-grid" id="calGrid" style="--hourh:${CAL_HOURH}px;--h0:${CAL_H0};--h1:${CAL_H1}">
-      <div class="cal-corner"></div>
-      ${heads}
-      <div class="cal-gutter">${gutter}</div>
-      ${cols}
-    </div>
+    ${calWeekGridMarkup()}
     <p class="cal-hint">Drag empty slots to create blocks · recurring blocks are color-coded · red line = now</p>
   </div>
 

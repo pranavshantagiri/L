@@ -1,9 +1,10 @@
-/* Google Sheets habit sync — two-way: L ↔ Sheet.
-   Pull: sheet edits → L daily log. Push: L → sheet matrix.
-   Setup: tools/google-sheets/Code.gs deployed as web app (Anyone). */
+/* Google Sheets + Drive sync — two-way full app mirror.
+   IndexedDB stays local & fast; l-os-sync.json in Google Drive mirrors everything
+   (calendar blocks, habits, tasks, settings) across browsers/devices. */
 const SheetsSync = (() => {
   let _timer = null;
   let _skipNextSchedule = false;
+  let _syncing = false;
 
   function settings() {
     const st = (Store.get().settings || {}).habitSheets || {};
@@ -29,6 +30,27 @@ const SheetsSync = (() => {
     });
   }
 
+  function remoteTimestamp(payload) {
+    if (!payload) return 0;
+    return Date.parse(payload.exportedAt || 0)
+      || Date.parse((payload.hot && payload.hot.meta && payload.hot.meta.stateUpdatedAt) || 0)
+      || 0;
+  }
+
+  function applyRemoteStateIfNewer(remote) {
+    if (!remote || remote.format !== "l-os-v2" || !remote.hot) {
+      return { applied: false, reason: "no cloud copy yet" };
+    }
+    const remoteTs = remoteTimestamp(remote);
+    const localTs = Date.parse((Store.get().meta && Store.get().meta.stateUpdatedAt) || 0) || 0;
+    if (remoteTs <= localTs) {
+      return { applied: false, reason: "local newer", localTs, remoteTs };
+    }
+    _skipNextSchedule = true;
+    Store.replaceValidated(remote);
+    return { applied: true, remoteTs };
+  }
+
   function ensureDayLog(s, date) {
     if (!s.dailyLog[date]) {
       s.dailyLog[date] = {
@@ -44,7 +66,6 @@ const SheetsSync = (() => {
     return log;
   }
 
-  /** Every column the sheet can track — habits, reminders, trackers, daily targets, metrics. */
   function dailyCatalog() {
     const items = [];
     const seen = new Set();
@@ -118,19 +139,8 @@ const SheetsSync = (() => {
   function rowForDate(date) {
     const catalog = dailyCatalog();
     const values = {};
-    let done = 0;
-    let applicable = 0;
-    catalog.forEach((item) => {
-      const v = valueForItem(item, date);
-      values[item.id] = v;
-      if (item.type === "check" || item.type === "check-conditional") {
-        if (v === true || v === false) {
-          applicable++;
-          if (v === true) done++;
-        }
-      }
-    });
-    return { date, values, done, applicable };
+    catalog.forEach((item) => { values[item.id] = valueForItem(item, date); });
+    return { date, values };
   }
 
   function daysToSync(maxDays = 120) {
@@ -150,6 +160,7 @@ const SheetsSync = (() => {
       exportedAt: new Date().toISOString(),
       catalog: dailyCatalog(),
       days: dates.map((d) => rowForDate(d)),
+      state: typeof Store.exportPayload === "function" ? Store.exportPayload() : null,
     };
   }
 
@@ -165,8 +176,7 @@ const SheetsSync = (() => {
     return { kind: "text", value: s };
   }
 
-  /** Apply sheet rows into L. Sheet wins for non-empty cells; today's habits stay if L edited since last sync. */
-  function mergePulledData(pulled) {
+  function mergePulledHabits(pulled) {
     if (!pulled || !Array.isArray(pulled.days) || !pulled.days.length) {
       return { applied: 0, skipped: 0, days: 0 };
     }
@@ -185,42 +195,25 @@ const SheetsSync = (() => {
         Object.entries(day.values || {}).forEach(([id, raw]) => {
           const cell = parseSheetCell(raw);
           if (cell.kind === "empty") return;
-
-          if (skipTodayHabits && id.startsWith("habit:")) {
-            skipped++;
-            return;
-          }
+          if (skipTodayHabits && id.startsWith("habit:")) { skipped++; return; }
 
           if (id.startsWith("habit:") && cell.kind === "bool") {
-            log.checks[id.slice(6)] = cell.value;
-            applied++;
+            log.checks[id.slice(6)] = cell.value; applied++;
           } else if (id.startsWith("reminder:") && cell.kind === "bool") {
-            log.remindersDone[id.slice(9)] = cell.value;
-            applied++;
+            log.remindersDone[id.slice(9)] = cell.value; applied++;
           } else if (id.startsWith("tracker:") && cell.kind === "bool") {
-            const tid = id.slice(8);
-            const t = (s.trackers || []).find((x) => x.id === tid);
-            if (t) {
-              t.entries = t.entries || {};
-              t.entries[day.date] = cell.value;
-              applied++;
-            }
+            const t = (s.trackers || []).find((x) => x.id === id.slice(8));
+            if (t) { t.entries = t.entries || {}; t.entries[day.date] = cell.value; applied++; }
           } else if (id.startsWith("rule:")) {
             const val = cell.kind === "text" ? cell.value : String(cell.value);
             const m = val.match(/^(\d+)\s*\/\s*(\d+)$/);
-            if (m) {
-              log.ruleCounts[id.slice(5)] = +m[1];
-              applied++;
-            }
+            if (m) { log.ruleCounts[id.slice(5)] = +m[1]; applied++; }
           } else if (id === "metric:steps" && cell.kind === "number") {
-            log.steps = cell.value;
-            applied++;
+            log.steps = cell.value; applied++;
           } else if (id === "metric:protein" && cell.kind === "number") {
-            log.proteinG = cell.value;
-            applied++;
+            log.proteinG = cell.value; applied++;
           } else if (id === "metric:mood" && cell.kind === "number") {
-            log.mood = cell.value;
-            applied++;
+            log.mood = cell.value; applied++;
           }
         });
       });
@@ -229,11 +222,10 @@ const SheetsSync = (() => {
     return { applied, skipped, days: pulled.days.length };
   }
 
-  function pullUrl() {
+  function apiUrl(action) {
     const cfg = settings();
-    const base = cfg.webhookUrl;
-    const sep = base.includes("?") ? "&" : "?";
-    let url = `${base}${sep}action=pull`;
+    const sep = cfg.webhookUrl.includes("?") ? "&" : "?";
+    let url = `${cfg.webhookUrl}${sep}action=${action}`;
     if (cfg.secret) url += `&secret=${encodeURIComponent(cfg.secret)}`;
     return url;
   }
@@ -245,38 +237,70 @@ const SheetsSync = (() => {
     return data;
   }
 
-  async function pullFromSheet() {
+  async function pullFullState() {
     const cfg = settings();
     if (!cfg.webhookUrl) {
       return { ok: false, error: "Add your Google Apps Script web app URL in Settings first." };
     }
     try {
-      const res = await fetch(pullUrl());
+      const res = await fetch(apiUrl("state"));
+      const data = await parseResponse(res);
+      if (!res.ok || data.ok === false) {
+        const err = data.error || data.message || `HTTP ${res.status}`;
+        return { ok: false, error: err };
+      }
+      const result = applyRemoteStateIfNewer(data.state);
+      if (data.sheetUrl && !cfg.sheetUrl) saveMeta({ sheetUrl: data.sheetUrl });
+      return {
+        ok: true,
+        applied: result.applied,
+        message: result.applied
+          ? "Full app restored (calendar, tasks, habits…)"
+          : (result.reason === "no cloud copy yet" ? "No cloud copy yet — push first" : "App already up to date"),
+      };
+    } catch (e) {
+      return { ok: false, error: e.message || String(e) };
+    }
+  }
+
+  async function pullHabitMatrix() {
+    const cfg = settings();
+    if (!cfg.webhookUrl) {
+      return { ok: false, error: "Add your Google Apps Script web app URL in Settings first." };
+    }
+    try {
+      const res = await fetch(apiUrl("pull"));
       const data = await parseResponse(res);
       if (!res.ok || data.ok === false) {
         const err = data.error || data.message || `HTTP ${res.status}`;
         saveMeta({ lastError: err });
         return { ok: false, error: err };
       }
-      if (data.sheetUrl && !cfg.sheetUrl) saveMeta({ sheetUrl: data.sheetUrl });
-      const merge = mergePulledData(data);
-      saveMeta({
-        lastPull: new Date().toISOString(),
-        lastError: null,
-      });
+      const merge = mergePulledHabits(data);
+      saveMeta({ lastPull: new Date().toISOString(), lastError: null });
       return {
         ok: true,
         merged: merge.applied,
-        skipped: merge.skipped,
-        days: merge.days,
-        message: `Pulled ${merge.days} day(s) · ${merge.applied} cell(s) applied` +
-          (merge.skipped ? ` · ${merge.skipped} skipped (L wins today)` : ""),
+        message: merge.applied
+          ? `Habit sheet: ${merge.applied} cell(s) applied`
+          : "Habit sheet: nothing new",
       };
     } catch (e) {
       const err = e.message || String(e);
       saveMeta({ lastError: err });
       return { ok: false, error: err };
     }
+  }
+
+  async function pullFromSheet() {
+    const state = await pullFullState();
+    if (!state.ok) return state;
+    const habits = await pullHabitMatrix();
+    if (!habits.ok) return habits;
+    return {
+      ok: true,
+      message: [state.message, habits.message].filter(Boolean).join(" · "),
+    };
   }
 
   async function pushToSheet() {
@@ -288,14 +312,10 @@ const SheetsSync = (() => {
     });
     const data = await parseResponse(res);
     if (!res.ok || data.ok === false) {
-      const err = data.error || data.message || `HTTP ${res.status}`;
-      return { ok: false, error: err };
+      return { ok: false, error: data.error || data.message || `HTTP ${res.status}` };
     }
     if (data.sheetUrl && !cfg.sheetUrl) saveMeta({ sheetUrl: data.sheetUrl });
-    return {
-      ok: true,
-      message: data.message || "Pushed to Google Sheet",
-    };
+    return { ok: true, message: data.message || "Pushed to Google (Drive + sheet)" };
   }
 
   function sheetValue(v) {
@@ -320,62 +340,69 @@ const SheetsSync = (() => {
     return [headers, ...rows].map((r) => r.map(escape).join(",")).join("\n");
   }
 
-  /** Two-way: pull sheet → merge → push L. One-way: push only. */
+  /** Two-way: pull full app + habit sheet → push everything. */
   async function syncNow() {
+    if (_syncing) return { ok: false, error: "Sync already in progress" };
     const cfg = settings();
     if (!cfg.webhookUrl) {
       return { ok: false, error: "Add your Google Apps Script web app URL in Settings first." };
     }
+    _syncing = true;
+    _skipNextSchedule = true;
     try {
-      let pullMsg = "";
+      const parts = [];
       if (cfg.twoWay) {
-        const pull = await pullFromSheet();
-        if (!pull.ok) return pull;
-        pullMsg = pull.message || "";
+        const statePull = await pullFullState();
+        if (!statePull.ok) return statePull;
+        if (statePull.message) parts.push(statePull.message);
+        const habitPull = await pullHabitMatrix();
+        if (!habitPull.ok) return habitPull;
+        if (habitPull.message) parts.push(habitPull.message);
       }
       const push = await pushToSheet();
       if (!push.ok) {
         saveMeta({ lastError: push.error, lastSync: new Date().toISOString() });
         return push;
       }
-      const message = cfg.twoWay
-        ? `${pullMsg} · ${push.message}`
-        : push.message;
+      parts.push(push.message);
       saveMeta({ lastError: null, lastSync: new Date().toISOString() });
-      return { ok: true, message, twoWay: cfg.twoWay };
+      return { ok: true, message: parts.join(" · "), twoWay: cfg.twoWay, stateApplied: true };
     } catch (e) {
       const err = e.message || String(e);
-      saveMeta({ lastError: err, lastSync: new Date().toISOString() });
+      saveMeta({ lastError: err });
       return { ok: false, error: err };
+    } finally {
+      _syncing = false;
     }
   }
 
   function scheduleSync() {
     if (_skipNextSchedule) { _skipNextSchedule = false; return; }
+    if (_syncing) return;
     const cfg = settings();
     if (!cfg.enabled || !cfg.autoSync || !cfg.webhookUrl) return;
     clearTimeout(_timer);
     _timer = setTimeout(() => {
       syncNow().then((r) => {
-        if (!r.ok && typeof C !== "undefined" && C.toast) C.toast("Sheet sync failed: " + r.error);
-        else if (r.ok && r.twoWay && typeof render === "function") {
+        if (!r.ok && typeof C !== "undefined" && C.toast) C.toast("Sync failed: " + r.error);
+        else if (r.ok && typeof render === "function") {
           try { render(typeof current !== "undefined" ? current : "today"); } catch (_) {}
         }
       });
-    }, 2500);
+    }, 2000);
   }
 
   function statusLabel() {
     const cfg = settings();
     if (!cfg.enabled) return "Not connected";
     if (cfg.lastError) return "Error — " + cfg.lastError.slice(0, 50);
-    const mode = cfg.twoWay ? "Two-way" : "Push only";
-    if (cfg.lastSync) return `${mode} · synced ${prettyDate(cfg.lastSync.slice(0, 10))}`;
+    const mode = cfg.twoWay ? "Two-way · Drive mirror" : "Push only";
+    if (cfg.lastSync) return `${mode} · ${prettyDate(cfg.lastSync.slice(0, 10))}`;
     return `${mode} · ready`;
   }
 
   return {
     settings, saveMeta, dailyCatalog, rowForDate, buildPayload, exportCSV,
-    pullFromSheet, pushToSheet, syncNow, scheduleSync, statusLabel, mergePulledData,
+    pullFromSheet, pullFullState, pushToSheet, syncNow, scheduleSync, statusLabel,
   };
 })();

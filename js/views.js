@@ -17,6 +17,18 @@ function greetWord() {
   return "Night";
 }
 
+function todaySyncBarHtml() {
+  if (typeof LocalFiles === "undefined" || !LocalFiles.supported()) return "";
+  const st = LocalFiles.status();
+  const hint = st.connected
+    ? (st.folderLabel ? esc(st.folderLabel) : "Shared folder")
+    : "Set folder in Settings";
+  return `<div class="today-sync-bar" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:14px">
+    <span class="note">${st.connected ? "↻ " + hint : "Sync other browsers via a shared folder"}</span>
+    <button class="btn sm" data-action="syncFromFolder">Sync</button>
+  </div>`;
+}
+
 function todaySheetsBarHtml() {
   if (typeof SheetsSync === "undefined") return "";
   const cfg = SheetsSync.settings();
@@ -28,7 +40,7 @@ function todaySheetsBarHtml() {
       <span><strong>Google Sheet</strong> · ${cat.length} daily items tracked</span>
       <span class="note">${esc(status)}</span>
     </div>
-    <p class="note" style="margin:8px 0 0">Two-way: habits, reminders, trackers, targets, steps & protein ↔ sheet Daily Log.</p>
+    <p class="note" style="margin:8px 0 0">Two-way Drive mirror: calendar, habits, tasks & more ↔ Google Drive + habit sheet.</p>
     <div class="pill-row" style="margin-top:10px">
       ${linked ? `<button class="btn ghost sm" data-action="syncHabitsSheet">Sync both ways</button>` : ""}
       ${linked ? `<button class="btn ghost sm" data-action="pullHabitsSheet">Pull from sheet</button>` : ""}
@@ -840,6 +852,7 @@ Views.today = function () {
 
   const html = `
   ${editorBar}
+  ${todaySyncBarHtml()}
   ${vis("greeting") ? `<div class="greeting">
     <div class="hi">${greetWord()}${name ? " · " + esc(name) : ""}</div>
     <div class="sub">${greetSub}</div>

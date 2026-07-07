@@ -566,9 +566,12 @@ const App = (() => {
     });
   }
 
-  function render(view) {
+  function render(view, opts) {
+    const o = opts && typeof opts === "object" ? opts : {};
     if (view) current = normalizeView(view);
     closeCtxMenu();
+    const contentEl = document.getElementById("content");
+    const scrollKeep = o.preserveScroll && contentEl ? contentEl.scrollTop : 0;
     if (typeof CanvasEngine !== "undefined") CanvasEngine.detach();
     const lockId = Lock.viewLockId(current);
     if (Lock.isLocked(lockId)) {
@@ -588,7 +591,8 @@ const App = (() => {
     document.getElementById("cycleLabel").textContent = `Week ${Store.currentWeek()} / ${DATA.cycleWeeks}`;
     document.getElementById("streakNum").textContent = Store.streak();
     updateLevelBadge();
-    document.getElementById("content").scrollTop = 0;
+    if (o.preserveScroll && contentEl) contentEl.scrollTop = scrollKeep;
+    else document.getElementById("content").scrollTop = 0;
     if (current === "focus") focusPaint();
     if (current === "calendar") calGridBind();
     if (current === "kanban") kanbanBind();
@@ -4202,13 +4206,30 @@ Keep 4-8 topics, 2-5 subtopics each, realistic hours. Existing tracks: ${existin
       try {
         const label = await LocalFiles.pickFolder();
         if (!label) return C.toast("Cancelled");
-        const payload = Store.exportPayload();
-        await LocalFiles.writeLive(payload);
-        await LocalFiles.maybeMonthlyBackup(payload);
-        C.toast("Data folder set — live file saved");
+        const pulled = await Store.refreshFromLocalFiles();
+        if (!pulled.applied) {
+          const payload = Store.exportPayload();
+          await LocalFiles.writeLive(payload);
+          if (typeof LocalFiles.markApplied === "function") LocalFiles.markApplied(payload);
+        }
+        C.toast(pulled.applied ? "Shared folder set — loaded existing data" : "Shared folder set — live file saved");
         render("settings");
       } catch (e) {
         C.toast(e.message || "Could not access folder");
+      }
+    },
+    async syncFromFolder() {
+      if (typeof Store.refreshFromLocalFiles !== "function") return C.toast("Sync unavailable");
+      const r = await Store.refreshFromLocalFiles({ force: true });
+      if (r.applied) {
+        C.toast("Synced from shared folder");
+        applySyncUi(r);
+      } else if (r.reason === "no file") {
+        C.toast("No l-os-live.json yet — make a change in the other browser first");
+      } else if (r.reason === "unavailable") {
+        C.toast("Choose a shared folder in Settings first");
+      } else {
+        C.toast(r.reason === "up to date" ? "Already up to date" : (r.reason || "Nothing to sync"));
       }
     },
     async runMonthlyBackupNow() {
@@ -5639,6 +5660,7 @@ Keep 4-8 topics, 2-5 subtopics each, realistic hours. Existing tracks: ${existin
       applyNavCollapsed();
       await autoSnapshot();
       bind();
+      startBrowserSync();
       const startView = parseHashView();
       render(startView);
       try {
@@ -5665,6 +5687,61 @@ Keep 4-8 topics, 2-5 subtopics each, realistic hours. Existing tracks: ${existin
       showBootError(e.message || "The app failed to initialize.");
     }
   }
+  function patchCalendarWeekIfVisible() {
+    if (current !== "calendar") return false;
+    if (typeof Views.patchCalendarWeek !== "function") return false;
+    if (!Views.patchCalendarWeek()) return false;
+    calGridBind();
+    return true;
+  }
+
+  function applySyncUi(r, opts) {
+    if (!r || !r.applied) return;
+    const o = opts || {};
+    updateLevelBadge();
+    const cycle = document.getElementById("cycleLabel");
+    if (cycle) cycle.textContent = `Week ${Store.currentWeek()} / ${DATA.cycleWeeks}`;
+    const streak = document.getElementById("streakNum");
+    if (streak) streak.textContent = Store.streak();
+
+    const content = document.getElementById("content");
+    const scroll = content ? content.scrollTop : 0;
+    const active = document.activeElement;
+    const typing = active && content && content.contains(active)
+      && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName);
+
+    if (patchCalendarWeekIfVisible()) {
+      if (content) content.scrollTop = scroll;
+      return;
+    }
+
+    if (o.silent && typing) return;
+    if (o.silent) return;
+
+    render(current, { preserveScroll: true });
+  }
+
+  function startBrowserSync() {
+    if (typeof LocalFiles === "undefined" || typeof Store.refreshFromLocalFiles !== "function") return;
+    const POLL_MS = 15000;
+    let pulling = false;
+    async function tryPull(silent) {
+      if (pulling || document.visibilityState !== "visible") return;
+      const st = LocalFiles.status();
+      if (!st.connected) return;
+      pulling = true;
+      try {
+        const r = await Store.refreshFromLocalFiles();
+        if (r.applied) applySyncUi(r, { silent: silent !== false });
+      } catch (_) {}
+      pulling = false;
+    }
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") tryPull(true);
+    });
+    setInterval(() => tryPull(true), POLL_MS);
+  }
+
   return { init, render };
 })();
 

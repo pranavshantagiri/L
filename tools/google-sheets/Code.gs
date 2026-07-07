@@ -1,25 +1,17 @@
 /**
- * L — Daily Habit Tracker for Google Sheets (two-way)
+ * L — Google Sheets + Drive sync (two-way, full app state)
  *
- * SETUP (one time):
- * 1. Open your Google Sheet → Extensions → Apps Script → paste this file → Save.
- * 2. Run setupSheets once (authorize).
- * 3. Deploy → New deployment → Web app — Execute as: Me, Who has access: Anyone.
- * 4. Copy the /exec URL into L → Settings → Google Sheets habits.
- * 5. Optional: Script property HABIT_SECRET (same as L settings).
+ * Saves:
+ * - l-os-sync.json in Google Drive (calendar, tasks, habits, ALL app data)
+ * - Daily Log / Habits / Summary tabs (habit matrix for spreadsheet editing)
  *
- * REDEPLOY after updating this file: Deploy → Manage deployments → Edit → New version → Deploy.
- *
- * Endpoints:
- * - GET  ?action=pull&secret=…  → L pulls sheet data
- * - POST payload JSON           → L pushes data (action: sync)
- *
- * Tabs: Daily Log, Habits, Summary
+ * REDEPLOY after updates: Deploy → Manage deployments → Edit → New version → Deploy
  */
 
 const LOG_SHEET = "Daily Log";
 const CATALOG_SHEET = "Habits";
 const SUMMARY_SHEET = "Summary";
+const STATE_FILE_NAME = "l-os-sync.json";
 
 function setupSheets() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -50,16 +42,25 @@ function doPost(e) {
 function doGet(e) {
   try {
     const p = (e && e.parameter) || {};
-    if (p.action === "pull") {
-      if (!checkSecret_(p.secret || "")) {
+    if (!checkSecret_(p.secret || "")) {
+      if (p.action === "pull" || p.action === "state") {
         return jsonOut_({ ok: false, error: "Invalid secret" });
       }
+    }
+    if (p.action === "state") {
+      const st = loadStateFile_();
+      if (!st) {
+        return jsonOut_({ ok: true, action: "state", state: null, message: "No cloud copy yet" });
+      }
+      return jsonOut_({ ok: true, action: "state", state: st, exportedAt: st.exportedAt || null });
+    }
+    if (p.action === "pull") {
       const pulled = buildPullPayload_();
       return jsonOut_({ ok: true, action: "pull", ...pulled });
     }
     return jsonOut_({
       ok: true,
-      message: "L habit sync. GET ?action=pull or POST with payload JSON.",
+      message: "L sync. GET ?action=state or ?action=pull · POST payload JSON.",
       sheetUrl: SpreadsheetApp.getActiveSpreadsheet().getUrl(),
     });
   } catch (err) {
@@ -70,6 +71,48 @@ function doGet(e) {
 function checkSecret_(provided) {
   const secret = PropertiesService.getScriptProperties().getProperty("HABIT_SECRET") || "";
   return !secret || secret === provided;
+}
+
+/* ----- Full app state (Google Drive JSON) ----- */
+
+function getOrCreateStateFile_() {
+  const props = PropertiesService.getScriptProperties();
+  let fileId = props.getProperty("STATE_FILE_ID");
+  if (fileId) {
+    try {
+      return DriveApp.getFileById(fileId);
+    } catch (e) {}
+  }
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const ssFile = DriveApp.getFileById(ss.getId());
+  const folders = ssFile.getParents();
+  const folder = folders.hasNext() ? folders.next() : DriveApp.getRootFolder();
+  const files = folder.getFilesByName(STATE_FILE_NAME);
+  if (files.hasNext()) {
+    const f = files.next();
+    props.setProperty("STATE_FILE_ID", f.getId());
+    return f;
+  }
+  const file = folder.createFile(STATE_FILE_NAME, "{}", MimeType.PLAIN_TEXT);
+  props.setProperty("STATE_FILE_ID", file.getId());
+  return file;
+}
+
+function saveStateFile_(jsonStr) {
+  const file = getOrCreateStateFile_();
+  file.setContent(jsonStr);
+  return file.getId();
+}
+
+function loadStateFile_() {
+  try {
+    const file = getOrCreateStateFile_();
+    const text = file.getBlob().getDataAsString();
+    if (!text || text === "{}" || text.length < 10) return null;
+    return JSON.parse(text);
+  } catch (e) {
+    return null;
+  }
 }
 
 function buildPullPayload_() {
@@ -144,15 +187,21 @@ function syncPayload_(data) {
   setupSheets();
   const catalog = data.catalog || [];
   const days = data.days || [];
+  let stateMsg = "";
+
+  if (data.state) {
+    saveStateFile_(JSON.stringify(data.state));
+    stateMsg = " · full app saved to Drive";
+  }
 
   writeCatalog_(ss, catalog);
   writeLog_(ss, catalog, days);
-  writeSummary_(ss, catalog, days);
+  writeSummary_(ss, catalog, days, data.state);
 
   return {
     ok: true,
     action: "push",
-    message: "Updated " + days.length + " day(s), " + catalog.length + " column(s)",
+    message: "Updated " + days.length + " day(s), " + catalog.length + " habit column(s)" + stateMsg,
     sheetUrl: ss.getUrl(),
   };
 }
@@ -163,7 +212,7 @@ function writeCatalog_(ss, catalog) {
   sh.getRange(1, 1, 1, 4).setValues([["ID", "Label", "Category", "Type"]]).setFontWeight("bold");
   if (!catalog.length) return;
   const rows = catalog.map(function (c) { return [c.id, c.label, c.category, c.type]; });
-  sh.getRange(2, 1, 1 + rows.length, 4).setValues(rows);
+  sh.getRange(2, 1, rows.length, 4).setValues(rows);
   sh.autoResizeColumns(1, 4);
 }
 
@@ -179,12 +228,12 @@ function writeLog_(ss, catalog, days) {
     const vals = day.values || {};
     return [day.date].concat(catalog.map(function (c) { return formatCell_(vals[c.id]); }));
   });
-  sh.getRange(2, 1, 1 + rows.length, headers.length).setValues(rows);
+  sh.getRange(2, 1, rows.length, headers.length).setValues(rows);
 
   const lastCol = headers.length;
   const lastRow = 1 + rows.length;
   if (lastRow > 1 && lastCol > 1) {
-    const range = sh.getRange(2, 2, lastRow, lastCol);
+    const range = sh.getRange(2, 2, rows.length, lastCol - 1);
     range.setHorizontalAlignment("center");
     const rule = SpreadsheetApp.newConditionalFormatRule()
       .whenTextEqualTo("TRUE")
@@ -201,7 +250,7 @@ function writeLog_(ss, catalog, days) {
   sh.autoResizeColumns(1, Math.min(headers.length, 12));
 }
 
-function writeSummary_(ss, catalog, days) {
+function writeSummary_(ss, catalog, days, state) {
   const sh = ss.getSheetByName(SUMMARY_SHEET);
   sh.clear();
   const checkCols = catalog.filter(function (c) {
@@ -221,12 +270,16 @@ function writeSummary_(ss, catalog, days) {
     });
   });
   const pct = totalChecks ? Math.round((doneChecks / totalChecks) * 100) : 0;
-  sh.getRange(1, 1, 5, 2).setValues([
+  const blocks = state && state.hot ? (state.hot.timeBlocks || []).length : 0;
+  const weekly = state && state.hot ? (state.hot.weeklyBlocks || []).length : 0;
+  sh.getRange(1, 1, 7, 2).setValues([
     ["Metric", "Value"],
-    ["Days synced", days.length],
+    ["Days synced (habits)", days.length],
     ["7-day check completion", pct + "%"],
+    ["Calendar blocks", blocks],
+    ["Weekly blocks", weekly],
     ["Last push from L", new Date().toISOString()],
-    ["Two-way", "Edit Daily Log cells → Sync in L to pull back"],
+    ["Cloud file", STATE_FILE_NAME + " in Drive (full app mirror)"],
   ]);
   sh.getRange(1, 1, 1, 2).setFontWeight("bold");
   sh.autoResizeColumns(1, 2);

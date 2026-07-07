@@ -101,18 +101,6 @@ Views.settings = function () {
           <input type="text" id="obsWf_${k}" value="${esc((st.obsidian && st.obsidian.workflows && st.obsidian.workflows[k]) || "")}" placeholder="Life/${k}.md" /></label>`).join("")}
       <button class="btn sm" data-action="saveObsidianSettings">Save Obsidian links</button>
       <div class="divider"></div>
-      <h2>Local data folder</h2>
-      <p class="note" style="margin-top:0">Live data mirrors to <code>l-os-live.json</code> in your chosen folder (or <code>data/l-os-live.json</code> when served locally). Monthly archives go to <code>backups/l-os-backup-YYYY-MM.json</code>. IndexedDB stays as a fast cache — the folder wins if newer on load.</p>
-      ${(() => {
-        const lf = typeof LocalFiles !== "undefined" ? LocalFiles.status() : { connected: false, folderLabel: (st.localFiles && st.localFiles.folderLabel) || "", monthlyDue: true, lastMonthlyBackup: (st.localFiles && st.localFiles.lastMonthlyBackup) || "" };
-        return `<div class="kpi-mini" style="margin-top:8px"><span>Folder:</span> <b>${esc(lf.folderLabel || "Not set")}</b></div>
-        <div class="kpi-mini"><span>Last monthly backup:</span> <b>${esc(lf.lastMonthlyBackup || "—")}</b>${lf.monthlyDue ? " <span class=\"note\">(due this month)</span>" : ""}</div>
-        <div class="pill-row" style="margin-top:10px">
-          <button class="btn sm" data-action="pickDataFolder">Choose data folder</button>
-          <button class="btn ghost sm" data-action="runMonthlyBackupNow">Backup this month now</button>
-        </div>`;
-      })()}
-      <div class="divider"></div>
       <h2>Data & backup</h2>
       <div class="pill-row">
         <button class="btn ghost sm" data-action="exportData">Export JSON</button>
@@ -144,11 +132,36 @@ Views.settings = function () {
   </div>
 
   <div class="card" style="margin-top:18px">
-    <h2>Google Sheets — daily habits (two-way)</h2>
-    <p class="note" style="margin-top:0"><strong>Two-way sync:</strong> L pushes habits to your sheet, and edits you make in the <em>Daily Log</em> tab (TRUE/FALSE, steps, etc.) pull back into L on sync. Flow: <em>pull → merge → push</em> so both sides stay aligned.</p>
+    <h2>Sync between browsers</h2>
+    <p class="note" style="margin-top:0">No Google account needed. Both browsers read/write <code>l-os-live.json</code> in a folder you pick — calendar, habits, tasks, everything. Click <strong>Sync</strong> on Today (or here) when you want to pull changes.</p>
+    <ol class="note" style="margin:8px 0 0 18px;line-height:1.7">
+      <li>Create a folder, e.g. <code>Documents\\L-sync</code> (or use a Google Drive / OneDrive folder).</li>
+      <li>In <strong>each browser</strong>: click <strong>Choose shared folder</strong> → pick that same folder.</li>
+      <li>After editing in one browser, the other updates quietly every ~15s on Calendar (or tap <strong>Sync</strong> anytime).</li>
+    </ol>
+    ${(() => {
+      const lf = typeof LocalFiles !== "undefined" ? LocalFiles.status() : { connected: false, folderLabel: "", supported: false };
+      const label = typeof LocalFiles !== "undefined" && LocalFiles.syncStatusLabel ? LocalFiles.syncStatusLabel() : "—";
+      return `<div class="kpi-mini" style="margin-top:12px"><span>Status:</span> <b>${esc(label)}</b></div>
+      <div class="kpi-mini"><span>Folder:</span> <b>${esc(lf.folderLabel || "Not set")}</b></div>
+      <div class="pill-row" style="margin-top:10px">
+        <button class="btn sm" data-action="pickDataFolder">Choose shared folder</button>
+        <button class="btn sm" data-action="syncFromFolder">Sync now</button>
+        <button class="btn ghost sm" data-action="runMonthlyBackupNow">Monthly backup</button>
+      </div>`;
+    })()}
+    <p class="note" style="margin-top:10px">Use Chrome or Edge on the same PC. Open L via <code>http://localhost</code> (run <code>npx serve .</code> in the L folder) — not <code>file://</code>.</p>
+  </div>
+
+  <details class="card" style="margin-top:18px">
+    <summary style="cursor:pointer;font-weight:600">Google Sheets sync (optional)</summary>
+    <div style="margin-top:12px">
+    <p class="note" style="margin-top:0"><strong>IndexedDB</strong> keeps things fast on this device. <strong>Google Drive</strong> mirrors your <em>entire app</em> (<code>l-os-sync.json</code> next to your sheet) — calendar blocks, habits, tasks, settings — so any browser with sync enabled shows the same data after a change.</p>
+    <p class="note">Flow: <em>pull cloud copy → merge habit sheet edits → push</em>. After editing in browser A, open browser B (or click Sync) — calendar and everything else should match.</p>
     <ol class="note" style="margin:8px 0 0 18px;line-height:1.7">
       <li>Open your Google Sheet → <strong>Extensions → Apps Script</strong> → paste <code>tools/google-sheets/Code.gs</code> → Save.</li>
-      <li>Run <code>setupSheets</code> once. If you already deployed before, <strong>redeploy</strong> (Manage deployments → Edit → New version) after updating the script.</li>
+      <li>Run <code>setupSheets</code> once. <strong>Redeploy</strong> the web app after any script update (Manage deployments → Edit → New version).</li>
+      <li>First sync creates <code>l-os-sync.json</code> in your Google Drive folder (full app backup).</li>
       <li><strong>Deploy → Web app</strong> — Execute as: Me, Access: <strong>Anyone</strong> → copy the <code>/exec</code> URL.</li>
       <li>In the sheet <em>Daily Log</em>, use <strong>TRUE</strong> / <strong>FALSE</strong> for habits. Empty cells are ignored on pull.</li>
       <li>Optional: Script property <code>HABIT_SECRET</code> (same value below).</li>
@@ -180,7 +193,8 @@ Views.settings = function () {
       <button class="btn ghost sm" data-action="exportHabitsCSV">Download CSV</button>
       <button class="btn ghost sm" data-action="openHabitSheet">Open sheet</button>
     </div>
-  </div>
+    </div>
+  </details>
 
   <div class="card" style="margin-top:18px">
     <h2>Cloud sync (PocketBase)</h2>
