@@ -1,0 +1,22 @@
+{
+  "name": "l-lifeos",
+  "version": "0.1.0",
+  "private": true,
+  "description": "L — personal Life OS (web + Tauri + Capacitor)",
+  "scripts": {
+    "dev": "node tools/tauri-run.js dev",
+    "build": "node tools/copy-www.js && node tools/kill-desktop.js && node tools/tauri-run.js build",
+    "serve": "npx serve .",
+    "test": "node tools/test.js",
+    "copy:www": "node tools/copy-www.js",
+    "cap:add": "node tools/copy-www.js && npx cap add android",
+    "cap:sync": "node tools/copy-www.js && npx cap sync android",
+    "cap:open": "npx cap open android"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^6.0.0",
+    "@capacitor/cli": "^6.0.0",
+    "@capacitor/core": "^6.0.0",
+    "@tauri-apps/cli": "^2.0.0"
+  }
+}

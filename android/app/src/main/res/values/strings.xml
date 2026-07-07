@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">L</string>
+    <string name="title_activity_main">L</string>
+    <string name="package_name">com.l.lifeos</string>
+    <string name="custom_url_scheme">com.l.lifeos</string>
+</resources>

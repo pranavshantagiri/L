@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>L · Live</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script>
+    try {
+      var t = localStorage.getItem("lifeOS.theme") || "matte";
+      document.documentElement.setAttribute("data-theme", t);
+    } catch (e) {}
+  </script>
+</head>
+<body data-theme="matte">
+  <div class="widget-mini-root" id="widgetMini">
+    <div class="widget-mini-head"><span>L · Live</span></div>
+    <div id="widgetMiniBody">Loading…</div>
+  </div>
+  <script src="js/utils.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/widget-mini.js"></script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+{
+  "appId": "com.l.lifeos",
+  "appName": "L",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  }
+}

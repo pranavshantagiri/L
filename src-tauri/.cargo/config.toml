@@ -1,0 +1,3 @@
+[build]
+# Avoid Windows file-lock on target/release/l-lifeos.exe when a zombie process lingers.
+target-dir = "target-build"

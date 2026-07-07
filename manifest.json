@@ -1,0 +1,14 @@
+{
+  "name": "L",
+  "short_name": "L",
+  "description": "Local dashboard — tasks, habits, notes, schedule.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#090a09",
+  "theme_color": "#090a09",
+  "icons": [
+    { "src": "assets/logo.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "assets/logo.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ]
+}

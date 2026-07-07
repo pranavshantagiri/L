@@ -1,0 +1,5 @@
+{
+  "id": "p-12week-cse",
+  "description": "12-week CSE + fitness + flute preset — merged via Settings → Apply preset (see js/presets.js for source of truth)",
+  "note": "Import through the app UI; this file is for reference and external tooling."
+}
