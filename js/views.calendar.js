@@ -103,7 +103,7 @@ function calAgenda() {
   <div class="card"><h2>Past deadlines</h2><div class="list">${past.length ? past.map(row).join("") : C.empty("None.")}</div></div>`;
 }
 
-const CAL_H0 = 6, CAL_H1 = 24, CAL_HOURH = 44;
+const CAL_H0 = 0, CAL_H1 = 24, CAL_HOURH = 44;
 function calMinToHM(m) { const h = Math.floor(m / 60), mm = m % 60; return pad2(h) + ":" + pad2(mm); }
 function calHMToMin(s) { if (!s) return null; const p = String(s).split(":"); return (+p[0]) * 60 + (+(p[1] || 0)); }
 
