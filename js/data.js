@@ -98,6 +98,135 @@ DATA.workouts = [
   },
 ];
 
+/* ---------- Calisthenics skill program (warmup + progressions) ---------- */
+DATA.calisthenics = {
+  warmup: [
+    { id: "wu_elbow_rot", label: "Elbow rotations" },
+    { id: "wu_wrist_rot", label: "Wrist rotations" },
+    { id: "wu_hip_side", label: "Hip side stretch" },
+    { id: "wu_band_shoulder", label: "Banded shoulder press" },
+    { id: "wu_wrist_pushup", label: "Wrist pushups" },
+    { id: "wu_wrist_circle", label: "Wrist circles (slow)" },
+  ],
+  sections: [
+    {
+      id: "push", label: "Push",
+      exercises: [
+        {
+          id: "push_incline", label: "Pushups",
+          progressions: [
+            { label: "Incline / knee pushups", cue: "Full ROM, ribs down" },
+            { label: "Pushups", cue: "Chest to floor, elbows 45°" },
+            { label: "Knuckle / bar pushups", cue: "Neutral wrists on parallettes or fists" },
+            { label: "Isometric hold", cue: "Bottom or mid hold 20–45s" },
+          ],
+        },
+        {
+          id: "push_dips", label: "Dips",
+          progressions: [
+            { label: "Bench dips", cue: "Feet close, shoulders down" },
+            { label: "Parallel bar dips", cue: "Full depth, lockout at top" },
+            { label: "Ring dips", cue: "Rings turned out at top" },
+          ],
+        },
+        {
+          id: "push_pike", label: "Pike pushups",
+          progressions: [
+            { label: "Pike pushups", cue: "Hips high, head between hands" },
+            { label: "Elevated pike", cue: "Feet on box or bench" },
+            { label: "Wall HSPU negatives", cue: "Slow 3–5s lowering" },
+          ],
+        },
+      ],
+    },
+    {
+      id: "pull", label: "Pull",
+      exercises: [
+        {
+          id: "pull_row", label: "Rows",
+          progressions: [
+            { label: "Assisted rows", cue: "Band or high bar, body straight" },
+            { label: "Rows / Australian pullup", cue: "Chest to bar each rep" },
+          ],
+        },
+        {
+          id: "pull_deadhang", label: "Dead hang → wide-grip pullup",
+          progressions: [
+            { label: "Dead hang", cue: "Wide grip, shoulders packed, 20–40s" },
+            { label: "Scap pullups", cue: "Depress and retract without bending elbows" },
+            { label: "Wide-grip pullup", cue: "Chin above bar, lats squeezed at top" },
+          ],
+        },
+        {
+          id: "pull_pullup", label: "Pullups",
+          progressions: [
+            { label: "Assisted pullups", cue: "Band or foot assist" },
+            { label: "Pullups", cue: "Full ROM, no kip" },
+            { label: "Weighted pullups", cue: "+2.5 kg when 8 clean reps" },
+          ],
+        },
+      ],
+    },
+    {
+      id: "core", label: "Core",
+      exercises: [
+        {
+          id: "core_hollow", label: "Hollow body / Superman",
+          progressions: [
+            { label: "Hollow body hold", cue: "Lower back pressed to floor" },
+            { label: "Superman hold", cue: "Lift chest and legs, arms forward" },
+            { label: "Hollow ↔ Superman", cue: "Slow transitions, no sag" },
+          ],
+        },
+        {
+          id: "core_raise", label: "Knee raises → L raises",
+          progressions: [
+            { label: "Knee raises", cue: "Posterior pelvic tilt" },
+            { label: "L raises", cue: "Legs straight, slow negative" },
+            { label: "Hanging L-raise", cue: "Pause at parallel" },
+          ],
+        },
+        {
+          id: "core_lsit", label: "L-sit",
+          progressions: [
+            { label: "Foot-supported L-sit", cue: "Lift one foot at a time" },
+            { label: "Tuck L-sit", cue: "Knees to chest, hips above hands" },
+            { label: "Full L-sit", cue: "Legs parallel to floor, pointed toes" },
+          ],
+        },
+      ],
+    },
+    {
+      id: "legs", label: "Legs",
+      exercises: [
+        {
+          id: "legs_squat", label: "Air squat",
+          progressions: [
+            { label: "Air squat", cue: "Knees track toes, depth below parallel" },
+            { label: "Tempo squat", cue: "3s down, 1s pause" },
+            { label: "Jump squat", cue: "Soft landing, same depth" },
+          ],
+        },
+        {
+          id: "legs_sissy", label: "Knee press / Sissy squats",
+          progressions: [
+            { label: "Wall-assisted sissy", cue: "Hands on wall for balance" },
+            { label: "Sissy squat", cue: "Knees forward, torso upright" },
+          ],
+        },
+        {
+          id: "legs_pistol", label: "Pistol / Shrimp squats",
+          progressions: [
+            { label: "Assisted pistol", cue: "Band or doorframe hold" },
+            { label: "Pistol squat", cue: "Full depth, control on the way down" },
+            { label: "Shrimp squat", cue: "Rear knee taps floor behind you" },
+          ],
+        },
+      ],
+    },
+  ],
+};
+
 /* ---------- Vegetarian protein sources ---------- */
 DATA.proteinFoods = [
   { food: "Paneer (100g)", protein: 18 },

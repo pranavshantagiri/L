@@ -792,6 +792,25 @@ const App = (() => {
       });
       render();
     },
+    toggleCalisthenicsWarmup(el) {
+      const id = el.dataset.id;
+      Store.update(() => {
+        const l = Store.dayLog();
+        l.calisthenicsWarmup = l.calisthenicsWarmup || {};
+        l.calisthenicsWarmup[id] = !l.calisthenicsWarmup[id];
+      });
+      render("fitness");
+    },
+    advanceCalisthenics(el) {
+      const id = el.dataset.id;
+      Store.setCalisthenicsLevel(id, Store.calisthenicsLevel(id) + 1);
+      C.toast("Progression advanced"); render("fitness");
+    },
+    regressCalisthenics(el) {
+      const id = el.dataset.id;
+      Store.setCalisthenicsLevel(id, Store.calisthenicsLevel(id) - 1);
+      C.toast("Stepped back one level"); render("fitness");
+    },
     addMonthFocus() {
       const text = val("newMonthFocus");
       if (!text.trim()) return C.toast("Enter a focus item");
@@ -3450,6 +3469,61 @@ Keep 4-8 topics, 2-5 subtopics each, realistic hours. Existing tracks: ${existin
 
     exportData() { exportData(); },
     exportObsidian() { exportObsidian(); },
+    exportHabitsCSV() {
+      if (typeof SheetsSync === "undefined") return C.toast("Sheets module not loaded");
+      download(`l-habits-${todayStr()}.csv`, SheetsSync.exportCSV(), "text/csv");
+      C.toast("Habit CSV downloaded — import into Google Sheets if not using auto-sync");
+    },
+    saveHabitSheetsSettings() {
+      if (typeof SheetsSync === "undefined") return;
+      const enabled = !!document.getElementById("habitSheetsEnabled")?.checked;
+      const twoWay = !!document.getElementById("habitSheetsTwoWay")?.checked;
+      const autoSync = !!document.getElementById("habitSheetsAuto")?.checked;
+      const pullOnStart = !!document.getElementById("habitSheetsPullStart")?.checked;
+      SheetsSync.saveMeta({
+        enabled,
+        twoWay,
+        autoSync,
+        pullOnStart,
+        webhookUrl: val("habitSheetsWebhook"),
+        sheetUrl: val("habitSheetsUrl"),
+        secret: val("habitSheetsSecret"),
+      });
+      C.toast("Google Sheets settings saved");
+      render("settings");
+    },
+    async syncHabitsSheet() {
+      if (typeof SheetsSync === "undefined") return C.toast("Sheets module not loaded");
+      C.toast("Syncing both ways…");
+      const r = await SheetsSync.syncNow();
+      if (r.ok) {
+        C.toast(r.message || "Synced");
+        render(typeof current !== "undefined" ? current : "today");
+      } else C.toast("Sync failed: " + (r.error || "unknown"));
+    },
+    async pullHabitsSheet() {
+      if (typeof SheetsSync === "undefined") return C.toast("Sheets module not loaded");
+      C.toast("Pulling from Google Sheet…");
+      const r = await SheetsSync.pullFromSheet();
+      if (r.ok) {
+        C.toast(r.message || "Pulled from sheet");
+        render(typeof current !== "undefined" ? current : "today");
+      } else C.toast("Pull failed: " + (r.error || "unknown"));
+    },
+    async pushHabitsSheet() {
+      if (typeof SheetsSync === "undefined") return C.toast("Sheets module not loaded");
+      C.toast("Pushing to Google Sheet…");
+      const r = await SheetsSync.pushToSheet();
+      if (r.ok) {
+        SheetsSync.saveMeta({ lastSync: new Date().toISOString(), lastError: null });
+        C.toast(r.message || "Pushed to sheet");
+      } else C.toast("Push failed: " + (r.error || "unknown"));
+    },
+    openHabitSheet() {
+      const url = (typeof SheetsSync !== "undefined" ? SheetsSync.settings().sheetUrl : "") || "";
+      if (!url) return C.toast("Add your Google Sheet URL in Settings");
+      window.open(url, "_blank", "noopener");
+    },
 
     /* PRIVACY LOCKS */
     async unlockSection(el) {
@@ -3663,6 +3737,7 @@ Keep 4-8 topics, 2-5 subtopics each, realistic hours. Existing tracks: ${existin
       render("fitness");
     },
     startFitSession(el) {
+      if (el.dataset.id === "routine_calisthenics") Store.ensureCalisthenicsRoutine();
       const r = Store.routineById(el.dataset.id);
       if (!r) return;
       Store.update((s) => {
@@ -5570,6 +5645,12 @@ Keep 4-8 topics, 2-5 subtopics each, realistic hours. Existing tracks: ${existin
         const syncCfg = (Store.get().settings && Store.get().settings.sync) || {};
         if (syncCfg.pullOnStart && typeof Sync !== "undefined" && Sync.loggedIn) {
           Sync.pullState().then((r) => { if (r.ok) render(parseHashView()); }).catch(() => {});
+        }
+        const hs = (Store.get().settings && Store.get().settings.habitSheets) || {};
+        if (typeof SheetsSync !== "undefined" && hs.enabled && hs.pullOnStart !== false && (hs.webhookUrl || "").trim()) {
+          SheetsSync.syncNow().then((r) => {
+            if (r.ok) render(parseHashView());
+          }).catch(() => {});
         }
       } catch (_) {}
       applyWidget();

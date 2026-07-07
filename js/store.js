@@ -93,6 +93,7 @@ const Store = (() => {
         motion: true, sound: true, ambient: false, webgl: false,
         reducedMotion: false, haptics: true, sectionOverrides: {},
       },
+      habitSheets: { enabled: false, webhookUrl: "", secret: "", sheetUrl: "", autoSync: true, twoWay: true, pullOnStart: true, lastSync: null, lastPull: null, lastError: null },
     },
     pages: [], // {id,title,template,created,data}
     streakFreezes: 3, // recover missed days
@@ -162,6 +163,7 @@ const Store = (() => {
     fitnessRoutines: [], // {id,name,days:[0-6],exercises:[{id,name,sets,reps,note}]}
     fitnessSessions: [], // {id,routineId,date,startedAt?,durationMin?,exercises:[{id,name,kind,sets:[{reps,weightKg,durationSec,done}],done,skipped}]}
     activeFitnessSession: null, // live session — same exercise shape as fitnessSessions
+    calisthenicsProgress: {}, // { exerciseId: levelIndex } — current progression step per skill
     // ----- today dashboard layout -----
     todayLayout: null, // {editor:bool, blocks:[{id,key,label,visible,order}]}
     // ----- people CRM -----
@@ -372,6 +374,7 @@ const Store = (() => {
         if (typeof syncReminderSnapshotToDesktop === "function") syncReminderSnapshotToDesktop();
       }
       if (typeof Sync !== "undefined") Sync.schedulePush();
+      if (typeof SheetsSync !== "undefined") SheetsSync.scheduleSync();
     }).catch((e) => {
       try { Storage.saveSnapshotsSync([]); } catch (_) {}
       persist().catch((e2) => {
@@ -465,7 +468,7 @@ const Store = (() => {
     if (!state.dailyLog[date]) {
       state.dailyLog[date] = { checks: {}, proteinG: 0, steps: 0, workoutId: null, fluteMin: 0,
         mood: 0, sleepHours: 0, calories: 0, tabletTaken: false, focusKey: null,
-        calisthenics: [false, false, false], ruleCounts: {}, top3: ["", "", ""] };
+        calisthenics: [false, false, false], calisthenicsWarmup: {}, ruleCounts: {}, top3: ["", "", ""] };
     }
     if (!state.dailyLog[date].top3) state.dailyLog[date].top3 = ["", "", ""];
     return state.dailyLog[date];
@@ -1314,6 +1317,7 @@ const Store = (() => {
     state.fitnessRoutines = state.fitnessRoutines || [];
     state.fitnessSessions = state.fitnessSessions || [];
     if (typeof DATA !== "undefined") ensureFitnessSeed();
+    if (typeof DATA !== "undefined" && DATA.calisthenics) ensureCalisthenicsRoutine();
     state.fitnessSessions = state.fitnessSessions.map(normalizeFitnessSession);
     if (state.activeFitnessSession) normalizeFitnessSession(state.activeFitnessSession);
     state.bodyWeightLog = state.bodyWeightLog || [];
@@ -1778,6 +1782,87 @@ const Store = (() => {
     while (slots.length < 3) slots.push(false);
     const done = slots.filter(Boolean).length;
     return { slots, done, target: 3, labels: ["Morning", "Afternoon", "Evening"] };
+  }
+
+  function calisthenicsProgram() {
+    const prog = state.calisthenicsProgress || {};
+    const data = (typeof DATA !== "undefined" && DATA.calisthenics) ? DATA.calisthenics : { warmup: [], sections: [] };
+    const sections = (data.sections || []).map((sec) => ({
+      ...sec,
+      exercises: (sec.exercises || []).map((ex) => {
+        const max = Math.max(0, (ex.progressions || []).length - 1);
+        const level = clamp(+(prog[ex.id] || 0), 0, max);
+        const steps = (ex.progressions || []).map((p, i) => ({
+          ...p,
+          index: i,
+          current: i === level,
+          done: i < level,
+        }));
+        return {
+          ...ex,
+          level,
+          max,
+          currentStep: steps[level] || null,
+          progressions: steps,
+        };
+      }),
+    }));
+    return { warmup: data.warmup || [], sections };
+  }
+
+  function calisthenicsLevel(exerciseId) {
+    const ex = calisthenicsProgram().sections.flatMap((s) => s.exercises).find((e) => e.id === exerciseId);
+    return ex ? ex.level : 0;
+  }
+
+  function setCalisthenicsLevel(exerciseId, level) {
+    const ex = calisthenicsProgram().sections.flatMap((s) => s.exercises).find((e) => e.id === exerciseId);
+    if (!ex) return;
+    state.calisthenicsProgress = state.calisthenicsProgress || {};
+    state.calisthenicsProgress[exerciseId] = clamp(level, 0, ex.max);
+    ensureCalisthenicsRoutine();
+    save();
+  }
+
+  function calisthenicsWarmupStatus(date = todayStr()) {
+    const log = dayLog(date);
+    const items = (typeof DATA !== "undefined" && DATA.calisthenics && DATA.calisthenics.warmup) ? DATA.calisthenics.warmup : [];
+    log.calisthenicsWarmup = log.calisthenicsWarmup || {};
+    const done = items.filter((w) => log.calisthenicsWarmup[w.id]).length;
+    return { items, done, total: items.length, checks: log.calisthenicsWarmup };
+  }
+
+  function ensureCalisthenicsRoutine() {
+    if (typeof DATA === "undefined" || !DATA.calisthenics) return null;
+    state.fitnessRoutines = state.fitnessRoutines || [];
+    let routine = state.fitnessRoutines.find((r) => r.id === "routine_calisthenics" || r.name === "Calisthenics");
+    const program = calisthenicsProgram();
+    const exercises = [];
+    program.sections.forEach((sec) => {
+      (sec.exercises || []).forEach((ex) => {
+        const step = ex.currentStep;
+        exercises.push({
+          id: ex.id,
+          name: `${sec.label}: ${step ? step.label : ex.label}`,
+          sets: "3",
+          reps: "AMRAP",
+          note: step && step.cue ? step.cue : "",
+        });
+      });
+    });
+    if (!routine) {
+      routine = {
+        id: "routine_calisthenics",
+        name: "Calisthenics",
+        color: "#fcd34d",
+        days: [0, 1, 2, 3, 4, 5, 6],
+        exercises,
+      };
+      state.fitnessRoutines.push(routine);
+      return routine;
+    }
+    routine.exercises = exercises;
+    return routine;
   }
 
   function ensureMonthFocus() {
@@ -2641,7 +2726,8 @@ const Store = (() => {
     coolSpotByDate, coolSpotToday, coolSpotsSorted,
     dsaTopicToday, dsaReSolveDue, opportunityAppliedThisWeek, bodyMetricsStatus,
     strengthPRFields, strengthPRBest, strengthPRRecent, calisthenicsStatus,
-    ensureCountRules, countRulesStatus, countRuleProgress, bumpCountRule,
+    calisthenicsProgram, calisthenicsLevel, setCalisthenicsLevel, calisthenicsWarmupStatus, ensureCalisthenicsRoutine,
+    ensureCountRules, countRulesStatus, countRuleAppliesToday, countRuleProgress, bumpCountRule,
     ensureMonthFocus, ensureDailySchedule, ensureWeeklySchedule,
     ensureCodingLanguages, ensureDsaWeekPlan, ensureCustomProjects, projectTaskById, languageById, projectById,
     projectSessionsFor, projectsOverview, allProjectSessions,

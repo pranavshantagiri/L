@@ -17,6 +17,27 @@ function greetWord() {
   return "Night";
 }
 
+function todaySheetsBarHtml() {
+  if (typeof SheetsSync === "undefined") return "";
+  const cfg = SheetsSync.settings();
+  const cat = SheetsSync.dailyCatalog();
+  const status = SheetsSync.statusLabel();
+  const linked = cfg.enabled && cfg.webhookUrl;
+  return `<div class="divider"></div>
+    <div class="kpi-mini" style="justify-content:space-between;flex-wrap:wrap;gap:8px">
+      <span><strong>Google Sheet</strong> · ${cat.length} daily items tracked</span>
+      <span class="note">${esc(status)}</span>
+    </div>
+    <p class="note" style="margin:8px 0 0">Two-way: habits, reminders, trackers, targets, steps & protein ↔ sheet Daily Log.</p>
+    <div class="pill-row" style="margin-top:10px">
+      ${linked ? `<button class="btn ghost sm" data-action="syncHabitsSheet">Sync both ways</button>` : ""}
+      ${linked ? `<button class="btn ghost sm" data-action="pullHabitsSheet">Pull from sheet</button>` : ""}
+      ${cfg.sheetUrl ? `<button class="btn ghost sm" data-action="openHabitSheet">Open sheet</button>` : ""}
+      <button class="btn ghost sm" data-action="exportHabitsCSV">Download CSV</button>
+      <button class="btn ghost sm" data-action="gotoView" data-view="settings">${linked ? "Sheet settings" : "Connect Google Sheet"}</button>
+    </div>`;
+}
+
 const MOOD_LABELS = ["—", "1", "2", "3", "4", "5"];
 
 function proteinBannerHtml(compact, withTablets) {
@@ -856,6 +877,7 @@ Views.today = function () {
           <input type="number" id="stepsInput" placeholder="${log.steps || 0}" min="0" /></label>
         <button class="btn shrink" data-action="saveSteps">Save</button>
       </div>
+      ${todaySheetsBarHtml()}
     </div>
   </section>` : ""}
   ${vis("monthFocus") ? `<section class="today-section">

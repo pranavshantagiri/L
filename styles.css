@@ -1714,6 +1714,19 @@ body.session-active .widget-dock { bottom: 72px; }
 .calisthenics-slot-label { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin-bottom: 6px; }
 .calisthenics-slot-state { font-size: 14px; font-weight: 600; }
 
+.cal-section { margin-bottom: 22px; }
+.cal-section > h2 { font-size: 15px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 12px; }
+.cal-prog-ladder { display: flex; flex-direction: column; gap: 8px; }
+.cal-prog-step {
+  display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px;
+  border: 1px solid var(--border); border-radius: 10px; background: var(--bg-2);
+}
+.cal-prog-step.current { border-color: var(--accent); background: var(--accent-soft); }
+.cal-prog-step.done { opacity: 0.72; }
+.cal-prog-step.done .t { text-decoration: line-through; }
+.cal-prog-dot { width: 20px; text-align: center; flex-shrink: 0; color: var(--accent); font-size: 13px; padding-top: 2px; }
+.cal-prog-step .main { flex: 1; min-width: 0; }
+
 .month-focus-row { align-items: center; gap: 8px; }
 .month-focus-input { flex: 1; border: none; background: transparent; color: var(--text); font-size: 14px; padding: 6px 0; }
 .month-focus-row.done .month-focus-input { opacity: 0.55; text-decoration: line-through; }

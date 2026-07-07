@@ -144,6 +144,45 @@ Views.settings = function () {
   </div>
 
   <div class="card" style="margin-top:18px">
+    <h2>Google Sheets — daily habits (two-way)</h2>
+    <p class="note" style="margin-top:0"><strong>Two-way sync:</strong> L pushes habits to your sheet, and edits you make in the <em>Daily Log</em> tab (TRUE/FALSE, steps, etc.) pull back into L on sync. Flow: <em>pull → merge → push</em> so both sides stay aligned.</p>
+    <ol class="note" style="margin:8px 0 0 18px;line-height:1.7">
+      <li>Open your Google Sheet → <strong>Extensions → Apps Script</strong> → paste <code>tools/google-sheets/Code.gs</code> → Save.</li>
+      <li>Run <code>setupSheets</code> once. If you already deployed before, <strong>redeploy</strong> (Manage deployments → Edit → New version) after updating the script.</li>
+      <li><strong>Deploy → Web app</strong> — Execute as: Me, Access: <strong>Anyone</strong> → copy the <code>/exec</code> URL.</li>
+      <li>In the sheet <em>Daily Log</em>, use <strong>TRUE</strong> / <strong>FALSE</strong> for habits. Empty cells are ignored on pull.</li>
+      <li>Optional: Script property <code>HABIT_SECRET</code> (same value below).</li>
+    </ol>
+    <label class="inline-check" style="display:block;margin-top:14px">
+      <input type="checkbox" id="habitSheetsEnabled" ${(st.habitSheets && st.habitSheets.enabled) ? "checked" : ""} /> Enable Google Sheets sync
+    </label>
+    <label class="inline-check" style="display:block;margin-top:8px">
+      <input type="checkbox" id="habitSheetsTwoWay" ${!st.habitSheets || st.habitSheets.twoWay !== false ? "checked" : ""} /> Two-way sync (pull sheet edits into L, then push)
+    </label>
+    <label class="inline-check" style="display:block;margin-top:8px">
+      <input type="checkbox" id="habitSheetsAuto" ${!st.habitSheets || st.habitSheets.autoSync !== false ? "checked" : ""} /> Auto-sync after each change (~2s)
+    </label>
+    <label class="inline-check" style="display:block;margin-top:8px">
+      <input type="checkbox" id="habitSheetsPullStart" ${!st.habitSheets || st.habitSheets.pullOnStart !== false ? "checked" : ""} /> Pull from sheet when app opens
+    </label>
+    <label class="field" style="margin-top:12px"><span>Web app URL (ends in /exec)</span>
+      <input type="url" id="habitSheetsWebhook" placeholder="https://script.google.com/macros/s/…/exec" value="${esc((st.habitSheets && st.habitSheets.webhookUrl) || "")}" /></label>
+    <label class="field"><span>Sheet link (open in browser)</span>
+      <input type="url" id="habitSheetsUrl" placeholder="https://docs.google.com/spreadsheets/d/…" value="${esc((st.habitSheets && st.habitSheets.sheetUrl) || "")}" /></label>
+    <label class="field"><span>Sync secret (optional — match HABIT_SECRET in Apps Script)</span>
+      <input type="password" id="habitSheetsSecret" placeholder="shared secret" value="${esc((st.habitSheets && st.habitSheets.secret) || "")}" autocomplete="new-password" /></label>
+    <div class="kpi-mini" style="margin-top:10px"><span>Status:</span> <b>${esc(typeof SheetsSync !== "undefined" ? SheetsSync.statusLabel() : "—")}</b></div>
+    <div class="pill-row" style="margin-top:10px">
+      <button class="btn sm" data-action="saveHabitSheetsSettings">Save sheet settings</button>
+      <button class="btn sm" data-action="syncHabitsSheet">Sync both ways</button>
+      <button class="btn ghost sm" data-action="pullHabitsSheet">Pull from sheet</button>
+      <button class="btn ghost sm" data-action="pushHabitsSheet">Push to sheet</button>
+      <button class="btn ghost sm" data-action="exportHabitsCSV">Download CSV</button>
+      <button class="btn ghost sm" data-action="openHabitSheet">Open sheet</button>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:18px">
     <h2>Cloud sync (PocketBase)</h2>
     <p class="note">Self-host PocketBase. Collection <code>l_state</code>: <code>userId</code> (text), <code>data</code> (text), <code>updatedAt</code> (text). When encryption is on, <code>data</code> is ciphertext &mdash; not readable on the server.</p>
     <div class="row">

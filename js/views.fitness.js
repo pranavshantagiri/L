@@ -4,13 +4,14 @@ const FIT_DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 Views.fitness = function () {
   const ui = (typeof UI !== "undefined") ? UI : { fitTab: "overview" };
   const tab = ui.fitTab || "overview";
-  const tabs = [["overview", "Overview"], ["routines", "Routines"], ["session", "Workout"], ["log", "History"]]
+  const tabs = [["overview", "Overview"], ["calisthenics", "Calisthenics"], ["routines", "Routines"], ["session", "Workout"], ["log", "History"]]
     .map(([k, l]) => `<button class="pill ${tab === k ? "active" : ""}" data-action="setFitTab" data-tab="${k}">${l}</button>`).join("");
 
   let html;
   if (tab === "routines") html = fitnessRoutinesView(tabs);
   else if (tab === "session") html = fitnessSessionView(tabs);
   else if (tab === "log") html = fitnessLogView(tabs);
+  else if (tab === "calisthenics") html = fitnessCalisthenicsView(tabs);
   else html = fitnessOverviewView(tabs);
   return typeof Exp !== "undefined" ? Exp.wrap("fitness", html) : html;
 };
@@ -179,6 +180,9 @@ function fitnessOverviewView(tabs) {
       <span class="d">Morning, afternoon, evening — mark each round when done</span>
     </div>
     <div class="calisthenics-grid">${calSlots}</div>
+    <div class="pill-row" style="margin-top:12px">
+      <button class="btn ghost sm" data-action="setFitTab" data-tab="calisthenics">Open full program →</button>
+    </div>
   </div>
 
   <div class="fit-panel block-card">
@@ -236,6 +240,80 @@ function fitnessOverviewView(tabs) {
       <div class="fit-panel-head"><h2>Quick protein</h2><span class="d">Logs to Nutrition meals</span></div>
       <div class="fit-food-grid">${foods}</div>
     </div>
+  </div>`;
+}
+
+function fitnessCalisthenicsView(tabs) {
+  Store.ensureCalisthenicsRoutine();
+  const program = Store.calisthenicsProgram();
+  const warmup = Store.calisthenicsWarmupStatus();
+  const cal = Store.calisthenicsStatus();
+
+  const warmupHtml = warmup.items.map((w) => {
+    const on = !!warmup.checks[w.id];
+    return `<li class="check-row${on ? " done" : ""}">
+      <span class="checkbox" data-action="toggleCalisthenicsWarmup" data-id="${esc(w.id)}">${on ? "✓" : ""}</span>
+      <span class="check-label">${esc(w.label)}</span>
+    </li>`;
+  }).join("");
+
+  const sectionHtml = program.sections.map((sec) => {
+    const exBlocks = (sec.exercises || []).map((ex) => {
+      const steps = (ex.progressions || []).map((p) => {
+        const cls = p.current ? " current" : p.done ? " done" : "";
+        return `<div class="cal-prog-step${cls}">
+          <span class="cal-prog-dot">${p.done ? "✓" : p.current ? "●" : "○"}</span>
+          <div class="main">
+            <div class="t">${esc(p.label)}</div>
+            ${p.cue ? `<div class="d">${esc(p.cue)}</div>` : ""}
+          </div>
+          ${p.current ? `<button class="btn ghost xs" data-action="advanceCalisthenics" data-id="${esc(ex.id)}">Level up</button>` : ""}
+        </div>`;
+      }).join("");
+      return `<div class="card block-card" style="margin-bottom:12px">
+        <div class="kpi-mini" style="justify-content:space-between;margin-bottom:10px">
+          <span class="t">${esc(ex.label)}</span>
+          <span class="check-meta">Step ${ex.level + 1}/${ex.max + 1}</span>
+        </div>
+        <div class="cal-prog-ladder">${steps}</div>
+        <div class="pill-row" style="margin-top:10px">
+          <button class="btn ghost xs" data-action="regressCalisthenics" data-id="${esc(ex.id)}" ${ex.level <= 0 ? "disabled" : ""}>← Easier</button>
+          <button class="btn ghost xs" data-action="advanceCalisthenics" data-id="${esc(ex.id)}" ${ex.level >= ex.max ? "disabled" : ""}>Harder →</button>
+        </div>
+      </div>`;
+    }).join("");
+    return `<div class="cal-section">
+      <h2>${esc(sec.label)}</h2>
+      <div class="grid grid-1">${exBlocks}</div>
+    </div>`;
+  }).join("");
+
+  const calSlots = cal.labels.map((label, i) => {
+    const on = !!cal.slots[i];
+    return `<button type="button" class="calisthenics-slot${on ? " done" : ""}" data-action="toggleCalisthenics" data-slot="${i}">
+      <span class="calisthenics-slot-label">${esc(label)}</span>
+      <span class="calisthenics-slot-state">${on ? "Done ✓" : "Todo"}</span>
+    </button>`;
+  }).join("");
+
+  return `${C.viewHead("Fitness · Calisthenics", "Warmup, skill progressions, 3× daily rounds.")}
+  ${fitnessTabsHtml(tabs)}
+  <div class="grid grid-2 block-row" style="margin-bottom:18px">
+    ${C.stat({ label: "Warmup", value: warmup.done, unit: `/ ${warmup.total}`, accent: warmup.done === warmup.total && warmup.total > 0 })}
+    ${C.stat({ label: "Rounds today", value: cal.done, unit: `/ ${cal.target}`, accent: cal.done >= cal.target })}
+  </div>
+  <div class="fit-panel block-card" style="margin-bottom:18px">
+    <div class="fit-panel-head"><h2>Warmup</h2><span class="d">Before every round — elbows, wrists, hips, shoulders</span></div>
+    <ul class="checklist">${warmupHtml || C.empty("No warmup items.")}</ul>
+  </div>
+  <div class="fit-panel block-card" style="margin-bottom:18px">
+    <div class="fit-panel-head"><h2>3× daily rounds</h2><span class="d">Mark morning, afternoon, evening after warmup + main set</span></div>
+    <div class="calisthenics-grid">${calSlots}</div>
+  </div>
+  ${sectionHtml}
+  <div class="fit-panel block-card" style="margin-top:18px">
+    <button class="btn" data-action="startFitSession" data-id="routine_calisthenics">Start tracked session</button>
+    <span class="note" style="margin-left:10px">Uses your current progression levels as the workout list</span>
   </div>`;
 }
 
